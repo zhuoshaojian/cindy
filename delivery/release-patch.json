@@ -23,8 +23,8 @@
     {
       "file": "cloud-dev-tools.diff",
       "sha256": "21f1871a3a6306bfbc9e0a514b615f0cb9d070c05860a6b431e916c1f65675e9",
-      "upstreamPullRequest": null,
-      "reason": "the cloud image preinstalls developer tools and writes a cloud-only agent Skill on how to install tools and use Docker; verified in a candidate before the upstream pull request (fork branch feat/cloud-dev-tools, without its README.md edit, which #13422 also patches)",
+      "upstreamPullRequest": 13853,
+      "reason": "the cloud image preinstalls developer tools and writes a cloud-only agent Skill on how to install tools and use Docker; verified in candidates 0.1.148-cloud.3/4 before the pull request was proposed (without its README.md edit, which #13422 also patches)",
       "paths": [
         "deploy/linux-desktop/Dockerfile",
         "deploy/linux-desktop/assemble-runtime.py",
