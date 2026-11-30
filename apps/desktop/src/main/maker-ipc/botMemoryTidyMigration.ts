@@ -33,6 +33,12 @@ export const LEGACY_REVIEW_RETIREMENT_RECEIPT = 'memory-tidy-v3-cleanup.json';
 export const LEGACY_REVIEW_CONFIG_ID = 'teammate-memory-review';
 const BUNDLED_REVIEW_CRON = '30 3 * * *';
 const BUNDLED_HOOK_TIMEOUT_MS = 10_000;
+/**
+ * Bundled reviews stored the machine's zone when they were created. Cloud desktops, virtual machines
+ * and containers run in UTC until their zone is set, so a review still in UTC on a machine that has
+ * another zone now was not moved there by its owner.
+ */
+const UNSET_MACHINE_TIMEZONES = new Set(['UTC', 'Etc/UTC']);
 const BUNDLED_REVIEW_TITLE_SUFFIXES = [
   'Review memory', // en
   '整理记忆', // zh-CN
@@ -141,7 +147,8 @@ export function isUntouchedBundledMemoryReview(
   // Schedule timing, timezone, recurrence, expiry, and manual mode must remain untouched.
   if (config.cronExpr !== BUNDLED_REVIEW_CRON) return false;
   const localTimezone = options?.localTimezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
-  if (config.timezone !== undefined && config.timezone !== localTimezone) return false;
+  if (config.timezone !== undefined && config.timezone !== localTimezone
+    && !UNSET_MACHINE_TIMEZONES.has(config.timezone)) return false;
   if (config.intervalMs !== undefined && config.intervalMs !== null) return false;
   if (config.expireAt !== undefined && config.expireAt !== null) return false;
   if (config.manual === true) return false;

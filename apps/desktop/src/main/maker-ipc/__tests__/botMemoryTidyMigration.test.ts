@@ -5,6 +5,7 @@
  *   自动化、纯自动 review 会话、默认检查脚本、多余空伙伴工作区 recentWorkdirs 条目的清理结果与回执幂等。
  * - 规则依据：伙伴记忆 v3 迁移设计——只清理未改动过的默认 bundled 清理任务与纯自动会话，保留用户自定义任务、
  *   有真人对话或主对话/群聊绑定的会话、以及仍有活跃任务的项目目录；升级后写一次性回执避免重复扫描。
+ *   默认任务创建时记下的是本机时区；机器先以 UTC 起步、后来才设时区（云桌面、虚拟机）不算用户改动。
  * - 现有覆盖缺口：新增的一次性迁移清理逻辑，尚无既有覆盖。
  * - 最小失败输入：1 个默认 review 伙伴（含 1 个纯自动会话 + 1 个受保护会话 + 空项目）+ 1 个用户改过脚本的伙伴
  *   + 1 个仍有活跃任务的伙伴，运行两次核对清理结果与幂等跳过。
@@ -67,6 +68,10 @@ describe('botMemoryTidyMigration', () => {
     // Owner edited ANY other ScheduleFormDialog field while leaving cron/prompt/hook untouched => must preserve.
     expect(isUntouchedBundledMemoryReview({ ...bundledConfig, name: 'Mimi · Nightly' }, bundledScript, { localTimezone: 'UTC' })).toBe(false);
     expect(isUntouchedBundledMemoryReview({ ...bundledConfig, timezone: 'America/New_York' }, bundledScript, { localTimezone: 'UTC' })).toBe(false);
+    // Created while the machine had no zone yet (cloud desktop, virtual machine) and kept in UTC => untouched.
+    expect(isUntouchedBundledMemoryReview(bundledConfig, bundledScript, { localTimezone: 'Asia/Shanghai' })).toBe(true);
+    expect(isUntouchedBundledMemoryReview({ ...bundledConfig, timezone: 'Etc/UTC' }, bundledScript, { localTimezone: 'Asia/Shanghai' })).toBe(true);
+    expect(isUntouchedBundledMemoryReview({ ...bundledConfig, timezone: 'America/New_York' }, bundledScript, { localTimezone: 'Asia/Shanghai' })).toBe(false);
     expect(isUntouchedBundledMemoryReview({ ...bundledConfig, manual: true }, bundledScript, { localTimezone: 'UTC' })).toBe(false);
     expect(isUntouchedBundledMemoryReview({ ...bundledConfig, recurring: false }, bundledScript, { localTimezone: 'UTC' })).toBe(false);
     expect(isUntouchedBundledMemoryReview({ ...bundledConfig, expireAt: Date.now() + 86_400_000 }, bundledScript, { localTimezone: 'UTC' })).toBe(false);
@@ -189,6 +194,33 @@ describe('botMemoryTidyMigration', () => {
     const second = await retireLegacyTeammateMemoryReviews({ ...deps, listLocalTeammateWorkspaces: listSpy });
     expect(second.skipped).toBe(true);
     expect(listSpy).not.toHaveBeenCalled();
+  });
+
+  it('retires a bundled review created in UTC before the machine got its time zone', async () => {
+    const ws = path.join(root, 'bots', 'bot-cloud', 'workspace');
+    await fs.mkdir(ws, { recursive: true });
+    const bundled: ProjectScheduleConfig = {
+      ...botProjectMemoryReview({ botId: 'bot-cloud', displayName: 'Cloud', timezone: 'UTC', title: '{{name}} · 整理记忆' }),
+      preRunHook: { command: MEMORY_REVIEW_HOOK_COMMAND, timeoutMs: 10_000 },
+    };
+    const removed: Array<[string, string]> = [];
+    const summary = await retireLegacyTeammateMemoryReviews({
+      ownerRoot: root,
+      assertCurrent: () => {},
+      localTimezone: 'Asia/Shanghai',
+      listLocalTeammateWorkspaces: async () => [ws],
+      loadProjectSchedules: async () => [bundled],
+      removeProjectSchedule: async (dir, id) => { removed.push([dir, id]); },
+      listLegacyReviewSchedules: async () => [],
+      listRunSessionIds: async () => [],
+      deleteSchedule: async () => {},
+      isSafeAutoReviewSession: async () => false,
+      archiveSession: async () => false,
+      hasActiveProjectTasks: async () => true,
+      removeRecentWorkdir: async () => false,
+    });
+    expect(summary).toMatchObject({ schedulesRemoved: 1, preservedCustom: 0 });
+    expect(removed).toEqual([[ws, 'teammate-memory-review']]);
   });
 
   it('defers the permanent receipt when a required cleanup step fails so the next startup retries', async () => {
