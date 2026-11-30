@@ -408,7 +408,7 @@ class BuildGraphTest(unittest.TestCase):
         # Conversely, every download is checksum-pinned and its URL can name a mirror.
         downloads = [line for text in recipes for line in text.replace('\\\n', ' ').splitlines()
                      if line.startswith('ADD ')]
-        self.assertGreaterEqual(len(downloads), 9)
+        self.assertGreaterEqual(len(downloads), 10)
         for line in downloads:
             with self.subTest(download=line):
                 match = re.fullmatch(r'ADD --checksum=sha256:[0-9a-f]{64} +\$\{([A-Z_]+)\} \S+', line)

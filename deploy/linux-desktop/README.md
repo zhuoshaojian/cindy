@@ -109,6 +109,10 @@ managed instance: the wrapper unlocks the keyring and starts Cindy with
   `npm install -g`, `uv tool install`, `mise use -g` and single binaries persist across
   upgrades. The wrapper, the desktop session and the health check run the image's own
   `node` and `python3` by absolute path; versions installed there do not replace them.
+- **Computer Use**: `cua-driver`, pinned in [the base](runtime-base/README.md), is in
+  `/usr/local/bin`, where Cindy looks for it, so Computer Use works without a download. It
+  uses the X11 desktop and the AT-SPI bus. A newer version that Cindy's updater installs in
+  `~/.local/bin` takes precedence.
 - **Docker** (optional): the image has the Docker CLI but no daemon. `DOCKER_HOST` names
   a Docker service for the instance that sees `/home/cindy`, `/var/lib/cindy` and `/tmp`
   at the same paths. The [agent Skill](runtime-skills/README.md) tells agents that

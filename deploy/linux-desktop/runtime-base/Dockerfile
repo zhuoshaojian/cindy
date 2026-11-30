@@ -52,6 +52,8 @@ ARG UV_TARBALL_URL=https://github.com/astral-sh/uv/releases/download/0.13.10/uv-
 ARG JQ_BINARY_URL=https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64
 ARG RIPGREP_TARBALL_URL=https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz
 ARG MISE_BINARY_URL=https://github.com/jdx/mise/releases/download/v2026.11.14/mise-v2026.11.14-linux-x64-musl
+# Cindy's Computer Use driver for Linux (X11 and AT-SPI), as its own installer would fetch it.
+ARG CUA_DRIVER_TARBALL_URL=https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.69.0/cua-driver-rs-0.69.0-linux-x86_64-binary.tar.gz
 ADD --checksum=sha256:8fbd2ae69cdf7ee98b7513c3396a7b5e06f974f8625fdd590df3091dd0c3e9de \
     ${CHROME_DEB_URL} /downloads/google-chrome-stable_155.0.8059.84-1_amd64.deb
 ADD --checksum=sha256:e4d4bb4498e8d007abe545b6568926793ace1b6447da598294a610018cb164be \
@@ -70,6 +72,8 @@ ADD --checksum=sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9b
     ${RIPGREP_TARBALL_URL} /downloads/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz
 ADD --checksum=sha256:3b2dbc7011bfd96c4b1160db2bca9f0937f226cc61ae5beddfd1fec536e81b2a \
     ${MISE_BINARY_URL} /downloads/mise-v2026.11.14-linux-x64-musl
+ADD --checksum=sha256:83103437af93b2b88ed191e4b06babb730ec5183f54da53430e61c5e7257dfee \
+    ${CUA_DRIVER_TARBALL_URL} /downloads/cua-driver-rs-0.69.0-linux-x86_64-binary.tar.gz
 RUN --mount=type=bind,source=.,target=/recipe <<'EOF'
 umask 022
 install -d -o _apt /debs
@@ -137,6 +141,14 @@ tar --extract --gzip --file /downloads/ripgrep-16.0.0-x86_64-unknown-linux-musl.
   ripgrep-16.0.0-x86_64-unknown-linux-musl/rg
 install -m 0755 /x/ripgrep-16.0.0-x86_64-unknown-linux-musl/rg /out/usr/local/bin/rg
 install -m 0755 /downloads/mise-v2026.11.14-linux-x64-musl /out/usr/local/bin/mise
+# Computer Use driver: the CLI and its cursor-theme helper, which it finds beside itself.
+# Cindy looks in /usr/local/bin; a newer one its updater puts in ~/.local/bin comes first.
+install -d /x/cua-driver
+tar --extract --gzip --file /downloads/cua-driver-rs-0.69.0-linux-x86_64-binary.tar.gz \
+  --directory /x/cua-driver cua-driver cua-cursor-theme
+install -D -m 0755 /x/cua-driver/cua-driver /out/usr/local/lib/cua-driver/cua-driver
+install -m 0755 /x/cua-driver/cua-cursor-theme /out/usr/local/lib/cua-driver/cua-cursor-theme
+ln -s ../lib/cua-driver/cua-driver /out/usr/local/bin/cua-driver
 EOF
 
 FROM snapshot AS assembled
