@@ -48,8 +48,8 @@ class SmokeLifecycleTest(unittest.TestCase):
             elif args[0] == 'exec':
                 if not check_passes:
                     return subprocess.CompletedProcess(args, 1, '', 'synthetic failed permission check')
-                value = {'dockPreferencesHidden': True, 'desktopReady': True, 'sandboxedRenderers': True, 'legacyHome': True,
-                         'shellAccessChecks': True, 'dockChromeDefault': True, 'applicationVersion': app_version}
+                value = {'panelLayoutVerified': True, 'desktopReady': True, 'sandboxedRenderers': True, 'legacyHome': True,
+                         'shellAccessChecks': True, 'personalChromeDefault': True, 'applicationVersion': app_version}
             elif args[0] == 'stop':
                 stopped = True
             elif args[0] == 'logs':
@@ -75,8 +75,8 @@ class SmokeLifecycleTest(unittest.TestCase):
     def test_success_requires_runtime_checks_and_clean_shutdown(self):
         proof, error, calls = self.exercise()
         self.assertIsNone(error)
-        for key in ['dockPreferencesHidden', 'passed', 'desktopReady', 'sandboxedRenderers', 'legacyHome',
-                    'shellAccessChecks', 'dockChromeDefault', 'networkIsolated', 'readOnlyRoot', 'shutdown']:
+        for key in ['panelLayoutVerified', 'passed', 'desktopReady', 'sandboxedRenderers', 'legacyHome',
+                    'shellAccessChecks', 'personalChromeDefault', 'networkIsolated', 'readOnlyRoot', 'shutdown']:
             self.assertIs(proof[key], True)
         self.assertEqual(sum(c[0] == 'stop' for c in calls), 1)
 

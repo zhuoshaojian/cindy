@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE_NAMES = {'DEBIAN_SNAPSHOT_URL', 'DEBIAN_BUILD_MIRROR', 'CHROME_DEB_URL', 'GH_TARBALL_URL',
                 'DOCKER_TARBALL_URL', 'COMPOSE_BINARY_URL', 'BUILDX_BINARY_URL', 'UV_TARBALL_URL',
                 'JQ_BINARY_URL', 'RIPGREP_TARBALL_URL', 'MISE_BINARY_URL',
-                'PLANK_SOURCE_URL', 'PLANK_DEBIAN_SOURCE_URL'}
+                'CUA_DRIVER_TARBALL_URL'}
 URL = re.compile(r'https://[^\s,]+')
 
 

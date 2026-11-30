@@ -41,7 +41,7 @@ assert not os.access(p,os.W_OK)
 r=next(p for p in pathlib.Path('/tmp').glob('cindy-runtime-*') if (p/'desktop-ready').is_file())
 os.environ['DISPLAY']=':'+ (r/'display-number').read_text().strip()
 os.environ['DBUS_SESSION_BUS_ADDRESS']='unix:path='+str(r/'bus')
-for name in ['xfwm4','xfdesktop','plank']:
+for name in ['xfwm4','xfdesktop','xfce4-panel']:
  subprocess.run(['pgrep','-x',name],stdout=subprocess.DEVNULL,check=True)
 assert b'window id' in subprocess.check_output(['xprop','-root','_NET_SUPPORTING_WM_CHECK'])
 subprocess.run(['xdotool','search','--onlyvisible','--class','Cindy'],stdout=subprocess.DEVNULL,check=True)
@@ -57,27 +57,28 @@ for p in pathlib.Path('/proc').iterdir():
    renderers.append(p.name)
  except (FileNotFoundError,ProcessLookupError):pass
 assert renderers
-# Exercise the running Dock's shared UI action. Stock Plank reports true here.
-# This integration check covers CLI / D-Bus entry points omitted by file checks.
-def dock_action(name):
- return subprocess.check_output(['gdbus','call','--session','--dest','net.launchpad.plank',
-  '--object-path','/net/launchpad/plank','--method','org.gtk.Actions.Describe',name],text=True,timeout=10).strip()
-assert dock_action('preferences').startswith('((false,'), 'DOCK_PREFERENCES_ENABLED'
-assert dock_action('about').startswith('((true,'), 'DOCK_ACTIONS_UNAVAILABLE'
-subprocess.run(['plank','--preferences'],check=True,timeout=10)
-windows=subprocess.check_output(['xprop','-root','_NET_CLIENT_LIST'],text=True)
-import re
-for window in re.findall(r'0x[0-9a-fA-F]+',windows):
- properties=subprocess.check_output(['xprop','-id',window,'WM_CLASS','_NET_WM_WINDOW_TYPE'],text=True)
- if '"plank"' in properties.lower():
-  assert '_NET_WM_WINDOW_TYPE_DOCK' in properties, 'DOCK_PREFERENCES_WINDOW_OPENED'
-for n in ['com.cindy.cloud-terminal.desktop','com.cindy.cloud-chrome.desktop']:
- assert (pathlib.Path('/usr/share/applications')/n).is_file()
+# Read the live panel channel seeded in this fresh home and verify its launchers.
+def panel_property(path):
+ return subprocess.check_output(['xfconf-query','-c','xfce4-panel','-p',path],text=True,timeout=10).strip()
+assert panel_property('/panels/panel-1/position')=='p=10;x=0;y=0'
+assert panel_property('/panels/panel-1/position-locked')=='true'
+plugins=[panel_property(f'/plugins/plugin-{n}') for n in range(1,10)]
+assert plugins==['applicationsmenu','launcher','launcher','launcher','launcher','tasklist','separator','systray','clock']
+for name in ['com.cindy.cloud-cindy.desktop','com.cindy.cloud-terminal.desktop','com.cindy.cloud-chrome.desktop']:
+ assert (pathlib.Path('/usr/share/applications')/name).is_file()
+import configparser,shutil,xml.etree.ElementTree as ET
+assert shutil.which('plank') is None
+settings=configparser.ConfigParser()
+settings.read('/etc/gtk-3.0/settings.ini')
+assert settings.getboolean('Settings','gtk-menu-images')
+menu=ET.parse('/etc/xdg/menus/applications-merged/cindy-cloud.menu').getroot()
+assert menu.findtext("./Menu[Name='Network']/Exclude/Filename")=='google-chrome.desktop'
+assert subprocess.check_output(['cua-driver','--version'],text=True,timeout=10).strip()=='cua-driver 0.69.0'
 # Under the shipped filter, shell permission tests must still see real modes;
 # sensible-browser relies on `test -x`.
 subprocess.run(['/usr/local/bin/cindy-seccomp','/bin/sh','-c','test -x /usr/bin/x-www-browser && test -w /tmp && ! test -x /etc/passwd'],check=True,timeout=10)
 helpers=dict(l.split('=',1) for l in pathlib.Path('/etc/xdg/xfce4/helpers.rc').read_text().splitlines() if '=' in l and not l.startswith('#'))
-assert helpers['WebBrowser']=='cindy-cloud-chrome','WEB_BROWSER_NOT_DOCK_CHROME'
+assert helpers['WebBrowser']=='cindy-cloud-chrome','UNEXPECTED_WEB_BROWSER'
 assert 'X-XFCE-Binaries=cindy-dock-chrome;' in pathlib.Path('/usr/share/xfce4/helpers/cindy-cloud-chrome.desktop').read_text()
 with open('/opt/cindy/resources/app.asar','rb') as archive:
  prefix=archive.read(16)
@@ -87,7 +88,7 @@ with open('/opt/cindy/resources/app.asar','rb') as archive:
  assert not package.get('unpacked') and 0<package['size']<1024*1024
  archive.seek(8+header_size+int(package['offset']))
  version=json.loads(archive.read(package['size']))['version']
-print(json.dumps({'dockPreferencesHidden':True,'desktopReady':True,'sandboxedRenderers':True,'legacyHome':True,'shellAccessChecks':True,'dockChromeDefault':True,'applicationVersion':version}))
+print(json.dumps({'panelLayoutVerified':True,'desktopReady':True,'sandboxedRenderers':True,'legacyHome':True,'shellAccessChecks':True,'personalChromeDefault':True,'applicationVersion':version}))
 '''
 
 

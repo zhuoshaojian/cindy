@@ -1,0 +1,1586 @@
+diff --git a/deploy/linux-desktop/Dockerfile b/deploy/linux-desktop/Dockerfile
+index d91e5f2bd3a091a184c4e887c601bd3fb2502a3e..4e89e9e344c6aa0fcba850e39d4e639255990b16 100644
+--- a/deploy/linux-desktop/Dockerfile
++++ b/deploy/linux-desktop/Dockerfile
+@@ -25,27 +25,9 @@ RUN --mount=type=cache,id=cindy-linux-build-assets,target=/var/cache/cindy-build
+              /workspace/ripgrep-linux-x64.tar.gz /workspace/codex-package-linux-x64.tar.gz /workspace/pi-linux-x64.tar.gz \
+     && rm -rf /workspace/debs /var/lib/apt/lists/* /root/.npm/_cacache
+ 
+-# Build only the cloud Dock library; tools remain in a disposable build stage.
+-FROM prepared AS dock-build-tools
+-COPY build-recipe/runtime-desktop-xfce/plank/build-deps.txt /workspace/plank-build-deps.txt
+-RUN apt-get -o Acquire::Retries=5 update \
+-    && mapfile -t deps < /workspace/plank-build-deps.txt \
+-    && apt-get -o Acquire::Retries=5 install --yes --no-install-recommends "${deps[@]}"
+-
+-FROM dock-build-tools AS dock-build
+-# Either URL may point at a mirror of the same file; the checksums stay pinned.
+-ARG PLANK_SOURCE_URL=https://snapshot.debian.org/archive/debian/20260905T205002Z/pool/main/p/plank/plank_0.11.89.orig.tar.xz
+-ARG PLANK_DEBIAN_SOURCE_URL=https://snapshot.debian.org/archive/debian/20260905T205002Z/pool/main/p/plank/plank_0.11.89-4.debian.tar.xz
+-ADD --checksum=sha256:a662a46eaeffbd40661d1f36abd2589f7a98baef4b918876b872047b7ca59d9d ${PLANK_SOURCE_URL} /workspace/plank-downloads/plank_0.11.89.orig.tar.xz
+-ADD --checksum=sha256:afb06a37ecabf0f83d9b338cf8848c11834f06a9ab611436f34d049734023b9a ${PLANK_DEBIAN_SOURCE_URL} /workspace/plank-downloads/plank_0.11.89-4.debian.tar.xz
+-COPY build-recipe/runtime-desktop-xfce/plank/ /workspace/plank-recipe/
+-COPY recipe/runtime-desktop-xfce/plank/README.md /workspace/plank-recipe/README.md
+-RUN --network=none bash /workspace/plank-recipe/build.sh /workspace/plank-downloads /workspace/plank-output
+-
+ FROM prepared AS prepared-native
+ COPY recipe/prime-native-cache.cjs /workspace/recipe/
+ RUN node /workspace/recipe/prime-native-cache.cjs /workspace/source /workspace/native-cache 42.11.12
+-COPY --from=dock-build /workspace/plank-output/ /workspace/plank-runtime/
+ 
+ # A cacheonly solve can resolve remote metadata without restoring its filesystem.
+ # This unexported, network-free target must mount the prepared snapshot before
+@@ -69,8 +51,7 @@ RUN /bin/sh /workspace/recipe/build-runtime.sh
+ RUN --network=none node /workspace/recipe/verify-native-modules.cjs \
+     /workspace/source/node_modules/electron/dist/electron /workspace/artifact/cindy /workspace/artifact/native-modules.json
+ ARG SOURCE_DATE_EPOCH
+-RUN cp -a /workspace/plank-runtime /workspace/artifact/plank \
+-    && python3 /workspace/recipe/assemble-runtime.py /workspace/artifact /layer \
++RUN python3 /workspace/recipe/assemble-runtime.py /workspace/artifact /layer \
+     && python3 -I /workspace/recipe/normalize-timestamps.py /layer \
+     && python3 /workspace/recipe/audit-runtime-layer.py /layer > /workspace/artifact/runtime-layer-audit.json
+ 
+diff --git a/deploy/linux-desktop/README.md b/deploy/linux-desktop/README.md
+index 00a1f977538b96dcce3a28fa6594d1bfec2ccffc..7069269172b2fd1d88914a859e5c02d9fcceebfc 100644
+--- a/deploy/linux-desktop/README.md
++++ b/deploy/linux-desktop/README.md
+@@ -1,7 +1,7 @@
+ # Linux cloud runtime image
+ 
+ This directory builds the image in which Cindy runs as a managed cloud instance: the
+-Linux application with cloud-only build overlays, an Xfce/Plank desktop, the agent CLIs
++Linux application with cloud-only build overlays, an Xfce desktop, the agent CLIs
+ and the programs that start, check and stop it. An external control service (`CIS` in
+ code identifiers) creates instances, supplies their identity and secrets, and runs
+ backups and upgrades. That service is not part of this repository. Ordinary desktop
+@@ -33,12 +33,11 @@ python3 deploy/linux-desktop/build-image.py --version X.Y.Z [--cloud-revision N]
+ - `--source-arg NAME=URL`: fetch a pinned download from an https mirror.
+   `DEBIAN_SNAPSHOT_URL`, `CHROME_DEB_URL`, `GH_TARBALL_URL` and the developer-tool
+   URLs listed in [the base](runtime-base/README.md) apply to the base,
+-  `DEBIAN_BUILD_MIRROR`, `PLANK_SOURCE_URL` and `PLANK_DEBIAN_SOURCE_URL` to the
+-  application build. Checksums, signatures and versions still apply.
++  `DEBIAN_BUILD_MIRROR` to the application build. Checksums, signatures and versions still apply.
+ 
+ The script exports the revision with `git archive`, verifies every Git LFS object,
+ builds the [dependency base](runtime-base/README.md), installs pnpm dependencies and
+-pinned assets, rebuilds `libplank`, primes the native-module cache, applies the
++pinned assets, primes the native-module cache, applies the
+ overlays, packages with Forge, runs the packaged native modules with networking off,
+ assembles and audits the application layer, and checks the image config with
+ `release_guard.py`. It never pushes the image. The output directory holds the inputs,
+@@ -65,7 +64,7 @@ would still occupy its layers. `io.cindy.*` labels record commit, versions and r
+ | [`runtime-activity/`](runtime-activity/README.md), [`runtime-maintenance/`](runtime-maintenance/README.md), [`runtime-guidance/`](runtime-guidance/README.md) | Overlays: live task activity; maintenance gate; settings guidance for agents |
+ | [`runtime-updates/`](runtime-updates/README.md), [`runtime-window-controls/`](runtime-window-controls/README.md), [`runtime-identity/`](runtime-identity/README.md) | Overlays: no desktop updater; main window stays open; no sign-out |
+ | [`runtime-support/`](runtime-support/README.md) | Seccomp launcher, health check, keyring check |
+-| [`runtime-desktop-xfce/`](runtime-desktop-xfce/README.md) | PID 1 wrapper, Xfce/Plank desktop, seccomp profile |
++| [`runtime-desktop-xfce/`](runtime-desktop-xfce/README.md) | PID 1 wrapper, Xfce desktop, seccomp profile |
+ | [`runtime-skills/`](runtime-skills/README.md) | Cloud-only agent Skills, written into the home at session start |
+ 
+ Overlays match exact source anchors and fail the build when the source changes. They add
+@@ -110,6 +109,10 @@ managed instance: the wrapper unlocks the keyring and starts Cindy with
+   `npm install -g`, `uv tool install`, `mise use -g` and single binaries persist across
+   upgrades. The wrapper, the desktop session and the health check run the image's own
+   `node` and `python3` by absolute path; versions installed there do not replace them.
++- **Computer Use**: `cua-driver`, pinned in [the base](runtime-base/README.md), is in
++  `/usr/local/bin`, where Cindy looks for it, so Computer Use works without a download. It
++  uses the X11 desktop and the AT-SPI bus. A newer version that Cindy's updater installs in
++  `~/.local/bin` takes precedence.
+ - **Docker** (optional): the image has the Docker CLI but no daemon. `DOCKER_HOST` names
+   a Docker service for the instance that sees `/home/cindy`, `/var/lib/cindy` and `/tmp`
+   at the same paths. The [agent Skill](runtime-skills/README.md) tells agents that
+@@ -127,6 +130,7 @@ export PYTHONDONTWRITEBYTECODE=1
+ python3 -m unittest discover -s deploy/linux-desktop -p 'test_*.py'
+ python3 -m unittest discover -s deploy/linux-desktop/runtime-base -p 'test_*.py'
+ python3 -m unittest discover -s deploy/linux-desktop/runtime-skills -p 'test_*.py'
++python3 -m unittest discover -s deploy/linux-desktop/runtime-desktop-xfce -p 'test_*.py'
+ python3 deploy/linux-desktop/runtime-fonts/test_stage_emoji_font.py
+ ```
+ 
+diff --git a/deploy/linux-desktop/assemble-runtime.py b/deploy/linux-desktop/assemble-runtime.py
+index c943b6d600e55c2242c9e3682036b5deecbf4f68..1011245e33a954a8d3cd3959f10f239bf00db598 100644
+--- a/deploy/linux-desktop/assemble-runtime.py
++++ b/deploy/linux-desktop/assemble-runtime.py
+@@ -23,24 +23,26 @@ for name, target in {
+ install(recipe / 'runtime-support/keyring-check.mjs', 'usr/local/lib/cindy/keyring-check.mjs', 0o755)
+ install(recipe / 'github-device-login.py', 'usr/local/lib/cindy/github-device-login.py', 0o755)
+ desktop = recipe / 'runtime-desktop-xfce'
+-install(artifact / 'plank/libplank.so.1.0.0', 'usr/lib/x86_64-linux-gnu/libplank.so.1.0.0')
+-shutil.copytree(artifact / 'plank/source', layer / 'usr/share/doc/cindy-plank/source')
+-for name in ['cindy-linux-desktop', 'cindy-dock-terminal', 'cindy-dock-chrome']:
++for name in ['cindy-linux-desktop', 'cindy-dock-terminal', 'cindy-dock-chrome', 'cindy-dock-cindy']:
+     install(desktop / name, 'usr/local/bin/' + name, 0o755)
+ install(desktop / 'xfce-session', 'usr/local/lib/cindy/xfce-session', 0o755)
+ install(desktop / 'seccomp.json', 'usr/local/lib/cindy/seccomp.json')
+-for name in ['apply-appearance.py', 'apply-dock.py', 'apply-dock-apps.py']:
++for name in ['apply-appearance.py', 'apply-desktop.py', 'apply-panel.py']:
+     install(desktop / name, 'usr/local/share/cindy/appearance/' + name)
+ skills = recipe / 'runtime-skills'
+ install(skills / 'apply-agent-skills.py', 'usr/local/share/cindy/agent-skills/apply-agent-skills.py')
++for name in ['run-user-autostart.py', 'main-window.py']:
++    install(desktop / name, 'usr/local/share/cindy/session/' + name)
+ agent_skills = sorted(skills.glob('*/SKILL.md'))
+ # The session tolerates a failing Skill step, so a lost Skill must fail here.
+ if not agent_skills: raise RuntimeError('MISSING_AGENT_SKILLS')
+ for skill in agent_skills:
+     install(skill, 'usr/local/share/cindy/agent-skills/' + skill.parent.name + '/SKILL.md')
+-for name in ['com.cindy.cloud-terminal.desktop', 'com.cindy.cloud-chrome.desktop']:
++for name in ['com.cindy.cloud-cindy.desktop', 'com.cindy.cloud-terminal.desktop', 'com.cindy.cloud-chrome.desktop']:
+     install(desktop / name, 'usr/share/applications/' + name)
+ install(desktop / 'cindy-cloud-chrome.helper.desktop', 'usr/share/xfce4/helpers/cindy-cloud-chrome.desktop')
++install(desktop / 'cindy-cloud.menu', 'etc/xdg/menus/applications-merged/cindy-cloud.menu')
++install(desktop / 'gtk-settings.ini', 'etc/gtk-3.0/settings.ini')
+ install(desktop / 'helpers.rc', 'etc/xdg/xfce4/helpers.rc')
+ install(desktop / 'cindy-user-tools.sh', 'etc/profile.d/cindy-user-tools.sh')
+ install(recipe / 'runtime-support/chromium-compat', 'usr/bin/chromium', 0o755)
+diff --git a/deploy/linux-desktop/build-image.py b/deploy/linux-desktop/build-image.py
+index 64f8770eb9f7191fddc879ce8ee8912ebb47d3a1..15c3504dd7ef25154a7842aebf3e1885ab251026 100644
+--- a/deploy/linux-desktop/build-image.py
++++ b/deploy/linux-desktop/build-image.py
+@@ -24,8 +24,7 @@ VERSION = r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}'
+ # Download locations that may point at a mirror of the same artifacts.
+ SOURCE_ARGS = ('DEBIAN_SNAPSHOT_URL', 'DEBIAN_BUILD_MIRROR', 'CHROME_DEB_URL', 'GH_TARBALL_URL',
+                'DOCKER_TARBALL_URL', 'COMPOSE_BINARY_URL', 'BUILDX_BINARY_URL', 'UV_TARBALL_URL',
+-               'JQ_BINARY_URL', 'RIPGREP_TARBALL_URL', 'MISE_BINARY_URL',
+-               'PLANK_SOURCE_URL', 'PLANK_DEBIAN_SOURCE_URL')
++               'JQ_BINARY_URL', 'RIPGREP_TARBALL_URL', 'MISE_BINARY_URL', 'CUA_DRIVER_TARBALL_URL')
+ 
+ def stage_recipe_contexts(context):
+     """Keep docs, tests and build records out of expensive filesystem inputs."""
+diff --git a/deploy/linux-desktop/runtime-base/Dockerfile b/deploy/linux-desktop/runtime-base/Dockerfile
+index 3e694b4751d047b780bf4346477c8b3df716b804..e907634c3de1f74d568d48d7ffbd31e8b62a758e 100644
+--- a/deploy/linux-desktop/runtime-base/Dockerfile
++++ b/deploy/linux-desktop/runtime-base/Dockerfile
+@@ -52,6 +52,8 @@ ARG UV_TARBALL_URL=https://github.com/astral-sh/uv/releases/download/0.13.10/uv-
+ ARG JQ_BINARY_URL=https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64
+ ARG RIPGREP_TARBALL_URL=https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz
+ ARG MISE_BINARY_URL=https://github.com/jdx/mise/releases/download/v2026.11.14/mise-v2026.11.14-linux-x64-musl
++# Cindy's Computer Use driver for Linux (X11 and AT-SPI), as its own installer would fetch it.
++ARG CUA_DRIVER_TARBALL_URL=https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.69.0/cua-driver-rs-0.69.0-linux-x86_64-binary.tar.gz
+ ADD --checksum=sha256:8fbd2ae69cdf7ee98b7513c3396a7b5e06f974f8625fdd590df3091dd0c3e9de \
+     ${CHROME_DEB_URL} /downloads/google-chrome-stable_155.0.8059.84-1_amd64.deb
+ ADD --checksum=sha256:e4d4bb4498e8d007abe545b6568926793ace1b6447da598294a610018cb164be \
+@@ -70,6 +72,8 @@ ADD --checksum=sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9b
+     ${RIPGREP_TARBALL_URL} /downloads/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz
+ ADD --checksum=sha256:3b2dbc7011bfd96c4b1160db2bca9f0937f226cc61ae5beddfd1fec536e81b2a \
+     ${MISE_BINARY_URL} /downloads/mise-v2026.11.14-linux-x64-musl
++ADD --checksum=sha256:83103437af93b2b88ed191e4b06babb730ec5183f54da53430e61c5e7257dfee \
++    ${CUA_DRIVER_TARBALL_URL} /downloads/cua-driver-rs-0.69.0-linux-x86_64-binary.tar.gz
+ RUN --mount=type=bind,source=.,target=/recipe <<'EOF'
+ umask 022
+ install -d -o _apt /debs
+@@ -113,6 +117,9 @@ I18NPATH=/x/locales/usr/share/i18n localedef --no-archive -i zh_CN -f /x/UTF-8 \
+ install -D -m 0644 /x/locales/usr/share/doc/locales/copyright /out/usr/share/doc/locales/copyright
+ printf 'LANG=zh_CN.UTF-8\nLANGUAGE=zh_CN:zh\n' > /x/locale
+ install -D -m 0644 /x/locale /out/etc/default/locale
++# China time, like the zh_CN locale: replaces tzdata's Etc/UTC once the packages are installed.
++ln -s /usr/share/zoneinfo/Asia/Shanghai /out/etc/localtime
++printf 'Asia/Shanghai\n' > /out/etc/timezone
+ # GitHub CLI: the release binary only.
+ tar --extract --gzip --file /downloads/gh_2.100.0_linux_amd64.tar.gz --directory /x \
+   gh_2.100.0_linux_amd64/bin/gh
+@@ -134,6 +141,14 @@ tar --extract --gzip --file /downloads/ripgrep-16.0.0-x86_64-unknown-linux-musl.
+   ripgrep-16.0.0-x86_64-unknown-linux-musl/rg
+ install -m 0755 /x/ripgrep-16.0.0-x86_64-unknown-linux-musl/rg /out/usr/local/bin/rg
+ install -m 0755 /downloads/mise-v2026.11.14-linux-x64-musl /out/usr/local/bin/mise
++# Computer Use driver: the CLI and its cursor-theme helper, which it finds beside itself.
++# Cindy looks in /usr/local/bin; a newer one its updater puts in ~/.local/bin comes first.
++install -d /x/cua-driver
++tar --extract --gzip --file /downloads/cua-driver-rs-0.69.0-linux-x86_64-binary.tar.gz \
++  --directory /x/cua-driver cua-driver cua-cursor-theme
++install -D -m 0755 /x/cua-driver/cua-driver /out/usr/local/lib/cua-driver/cua-driver
++install -m 0755 /x/cua-driver/cua-cursor-theme /out/usr/local/lib/cua-driver/cua-cursor-theme
++ln -s ../lib/cua-driver/cua-driver /out/usr/local/bin/cua-driver
+ EOF
+ 
+ FROM snapshot AS assembled
+@@ -190,7 +205,8 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+     NODE_VERSION=24.19.0 \
+     YARN_VERSION=1.22.22 \
+     LANG=zh_CN.UTF-8 \
+-    LANGUAGE=zh_CN:zh
++    LANGUAGE=zh_CN:zh \
++    TZ=Asia/Shanghai
+ LABEL io.cindy.base-recipe-commit=${CINDY_SOURCE_COMMIT} \
+       io.cindy.region=cn \
+       io.cindy.target-architecture=amd64
+@@ -228,7 +244,7 @@ FROM scratch AS runtime-base-slim
+ ARG CINDY_SOURCE_COMMIT
+ COPY --from=normalized-slim /rootfs/ /
+ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+-    NODE_VERSION=24.19.0 YARN_VERSION=1.22.22 LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh
++    NODE_VERSION=24.19.0 YARN_VERSION=1.22.22 LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh TZ=Asia/Shanghai
+ LABEL io.cindy.base-recipe-commit=${CINDY_SOURCE_COMMIT} \
+       io.cindy.region=cn io.cindy.target-architecture=amd64 \
+       io.cindy.base-variant=single-browser
+diff --git a/deploy/linux-desktop/runtime-base/README.md b/deploy/linux-desktop/runtime-base/README.md
+index 3d9384aed93bdea148f624dfb4d6ed7612971db4..7c7429ceec0b5a71ea58c94175734c6421666fa6 100644
+--- a/deploy/linux-desktop/runtime-base/README.md
++++ b/deploy/linux-desktop/runtime-base/README.md
+@@ -17,15 +17,16 @@ no `/opt/cindy`, no Cindy-owned programs.
+ | Themes, emoji font, `libturbojpeg0`, `libjson-c5`, locales | Version and SHA-256; only the needed files are copied, the packages are not installed. The remote-desktop native module loads the two libraries |
+ | Google Chrome, GitHub CLI | Version and SHA-256 |
+ | Docker CLI with the Compose and Buildx plugins, uv, jq, ripgrep, mise | Version and SHA-256 of the static release builds; only the programs are copied, to `/usr/local/bin` and `/usr/local/lib/docker/cli-plugins`. No Docker daemon |
++| cua-driver (Cindy's Computer Use driver) | Version and SHA-256 of the Linux x86_64 release; `cua-driver` and `cua-cursor-theme` go to `/usr/local/lib/cua-driver`, with `/usr/local/bin/cua-driver` linking to it |
+ 
+ The `cindy` account (UID/GID 10001, no login shell), the D-Bus machine ID and all
+ timestamps are fixed, so the layer depends only on these inputs. `zh_CN.UTF-8` is the
+-default locale.
++default locale and Asia/Shanghai the default time zone (`/etc/localtime` and `TZ`).
+ 
+ `NODE_IMAGE`, `DEBIAN_SNAPSHOT_URL`, `CHROME_DEB_URL`, `GH_TARBALL_URL`,
+ `DOCKER_TARBALL_URL`, `COMPOSE_BINARY_URL`, `BUILDX_BINARY_URL`, `UV_TARBALL_URL`,
+-`JQ_BINARY_URL`, `RIPGREP_TARBALL_URL` and `MISE_BINARY_URL` may name a mirror of the
+-same artifacts. Google serves only recent Chrome builds, so keep a copy of the pinned
++`JQ_BINARY_URL`, `RIPGREP_TARBALL_URL`, `MISE_BINARY_URL` and `CUA_DRIVER_TARBALL_URL` may name a
++mirror of the same artifacts. Google serves only recent Chrome builds, so keep a copy of the pinned
+ `.deb`.
+ 
+ ## Changing packages
+diff --git a/deploy/linux-desktop/runtime-base/packages.lock b/deploy/linux-desktop/runtime-base/packages.lock
+index 1f378f1ef76a5a2ff2b6f47f5b0fb93b5c8cd8ed..ad2fe4323ff3d6a18fb4888145e41ed88f35bdb8 100644
+--- a/deploy/linux-desktop/runtime-base/packages.lock
++++ b/deploy/linux-desktop/runtime-base/packages.lock
+@@ -4,10 +4,10 @@ adduser	3.134	all	auto
+ adwaita-icon-theme	43-1	all	manual
+ apt	2.6.1	amd64	auto
+ at-spi2-common	2.46.0-5	all	auto
++at-spi2-core	2.46.0-5	amd64	manual
+ autoconf	2.71-3	all	manual
+ automake	1:1.16.5-1.3	all	manual
+ autotools-dev	20220109.1	all	auto
+-bamfdaemon	0.5.6+repack-1	amd64	auto
+ base-files	12.4+deb12u15	amd64	auto
+ base-passwd	3.6.1	amd64	auto
+ bash	5.2.15-2+b13	amd64	auto
+@@ -37,11 +37,13 @@ debian-archive-keyring	2023.3+deb12u2	all	auto
+ debianutils	5.7-0.5~deb12u1	amd64	auto
+ default-libmysqlclient-dev	1.1.0	amd64	manual
+ desktop-file-utils	0.26-1	amd64	auto
++dictionaries-common	1.29.5	all	auto
+ diffutils	1:3.8-4	amd64	auto
+ dirmngr	2.2.40-1.1+deb12u2	amd64	auto
+ dpkg	1.21.23	amd64	auto
+ dpkg-dev	1.21.23	all	manual
+ e2fsprogs	1.47.0-2+b2	amd64	auto
++emacsen-common	3.0.5	all	auto
+ exo-utils	4.18.0-1	amd64	auto
+ file	1:5.44-3	amd64	manual
+ findutils	4.9.0-4	amd64	auto
+@@ -76,10 +78,12 @@ gpgconf	2.2.40-1.1+deb12u2	amd64	auto
+ gpgsm	2.2.40-1.1+deb12u2	amd64	auto
+ gpgv	2.2.40-1.1+deb12u2	amd64	auto
+ grep	3.8-5	amd64	auto
++gsettings-desktop-schemas	43.0-1	all	auto
+ gtk-update-icon-cache	3.24.38-2~deb12u3	amd64	auto
+ gzip	1.12-1	amd64	auto
+ hicolor-icon-theme	0.17-2	all	auto
+ hostname	3.23+nmu1	amd64	auto
++hunspell-en-us	1:2020.12.07-2	all	auto
+ icu-devtools	72.1-3+deb12u1	amd64	auto
+ imagemagick	8:6.9.11.60+dfsg-1.6+deb12u13	amd64	manual
+ imagemagick-6-common	8:6.9.11.60+dfsg-1.6+deb12u13	all	auto
+@@ -95,6 +99,7 @@ libapt-pkg6.0	2.6.1	amd64	auto
+ libasan8	12.2.0-14+deb12u1	amd64	auto
+ libasound2	1.2.8-1+b1	amd64	manual
+ libasound2-data	1.2.8-1	all	auto
++libaspell15	0.60.8-4+b1	amd64	auto
+ libassuan0	2.5.5-5	amd64	auto
+ libasyncns0	0.8-6+b3	amd64	auto
+ libatk-bridge2.0-0	2.46.0-5	amd64	manual
+@@ -107,7 +112,6 @@ libaudit1	1:3.0.9-1	amd64	auto
+ libavahi-client3	0.8-10+deb12u1	amd64	auto
+ libavahi-common-data	0.8-10+deb12u1	amd64	auto
+ libavahi-common3	0.8-10+deb12u1	amd64	auto
+-libbamf3-2	0.5.6+repack-1	amd64	auto
+ libbinutils	2.40-2	amd64	auto
+ libblkid-dev	2.38.1-5+deb12u3	amd64	auto
+ libblkid1	2.38.1-5+deb12u3	amd64	auto
+@@ -164,6 +168,7 @@ libdrm-radeon1	2.4.114-1+b1	amd64	auto
+ libdrm2	2.4.114-1+b1	amd64	manual
+ libedit2	3.1-20221030-2	amd64	auto
+ libelf1	0.188-2.1	amd64	auto
++libenchant-2-2	2.3.3-2	amd64	auto
+ libepoxy0	1.5.10-1	amd64	auto
+ liberror-perl	0.17029-2	all	auto
+ libevent-2.1-7	2.1.12-stable-8	amd64	auto
+@@ -208,7 +213,6 @@ libgdk-pixbuf-2.0-0	2.42.10+dfsg-1+deb12u4	amd64	auto
+ libgdk-pixbuf-2.0-dev	2.42.10+dfsg-1+deb12u4	amd64	auto
+ libgdk-pixbuf2.0-bin	2.42.10+dfsg-1+deb12u4	amd64	auto
+ libgdk-pixbuf2.0-common	2.42.10+dfsg-1+deb12u4	all	auto
+-libgee-0.8-2	0.20.6-1	amd64	auto
+ libgif7	5.2.1-2.5+deb12u1	amd64	auto
+ libgirepository-1.0-1	1.74.0-3	amd64	auto
+ libgl1	1.6.0-1	amd64	auto
+@@ -225,7 +229,6 @@ libglx0	1.6.0-1	amd64	auto
+ libgmp-dev	2:6.2.1+dfsg1-1.1	amd64	manual
+ libgmp10	2:6.2.1+dfsg1-1.1	amd64	auto
+ libgmpxx4ldbl	2:6.2.1+dfsg1-1.1	amd64	auto
+-libgnome-menu-3-0	3.36.0-1.1	amd64	auto
+ libgnutls30	3.7.9-2+deb12u7	amd64	auto
+ libgomp1	12.2.0-14+deb12u1	amd64	auto
+ libgpg-error0	1.46-1	amd64	auto
+@@ -234,17 +237,20 @@ libgraphite2-3	1.3.14-1+deb12u1	amd64	auto
+ libgs-common	10.0.0~dfsg-11+deb12u8	all	auto
+ libgs10	10.0.0~dfsg-11+deb12u8	amd64	auto
+ libgs10-common	10.0.0~dfsg-11+deb12u8	all	auto
++libgspell-1-2	1.12.0-1+b2	amd64	auto
++libgspell-1-common	1.12.0-1	all	auto
+ libgssapi-krb5-2	1.20.1-2+deb12u5	amd64	auto
+ libgssrpc4	1.20.1-2+deb12u5	amd64	auto
+ libgtk-3-0	3.24.38-2~deb12u3	amd64	manual
+ libgtk-3-common	3.24.38-2~deb12u3	all	auto
+-libgtop-2.0-11	2.40.0-2	amd64	auto
+-libgtop2-common	2.40.0-2	all	auto
++libgtksourceview-4-0	4.8.4-4	amd64	auto
++libgtksourceview-4-common	4.8.4-4	all	auto
+ libgudev-1.0-0	237-2	amd64	auto
+ libharfbuzz-subset0	6.0.0+dfsg-3	amd64	auto
+ libharfbuzz0b	6.0.0+dfsg-3	amd64	auto
+ libheif1	1.15.1-1+deb12u1	amd64	auto
+ libhogweed6	3.8.1-2	amd64	auto
++libhunspell-1.7-0	1.7.1-1	amd64	auto
+ libhwy1	1.0.3-3+deb12u1	amd64	auto
+ libice-dev	2:1.0.10-1	amd64	auto
+ libice6	2:1.0.10-1	amd64	auto
+@@ -312,6 +318,7 @@ libmd0	1.0.4-2	amd64	auto
+ libminizip1	1.1-8+deb12u1	amd64	auto
+ libmount-dev	2.38.1-5+deb12u3	amd64	auto
+ libmount1	2.38.1-5+deb12u3	amd64	auto
++libmousepad0	0.5.10-2	amd64	auto
+ libmp3lame0	3.100-6	amd64	auto
+ libmpc3	1.3.1-1	amd64	auto
+ libmpfr6	4.2.0-1	amd64	auto
+@@ -359,8 +366,6 @@ libperl5.36	5.36.0-7+deb12u3	amd64	auto
+ libpixman-1-0	0.42.2-1	amd64	auto
+ libpixman-1-dev	0.42.2-1	amd64	auto
+ libpkgconf3	1.8.1-1	amd64	auto
+-libplank-common	0.11.89-4	all	auto
+-libplank1	0.11.89-4+b1	amd64	auto
+ libpng-dev	1.6.39-2+deb12u5	amd64	manual
+ libpng16-16	1.6.39-2+deb12u5	amd64	auto
+ libpq-dev	15.19-0+deb12u1	amd64	manual
+@@ -410,6 +415,7 @@ libstdc++6	12.2.0-14+deb12u1	amd64	auto
+ libsvn1	1.14.2-4+deb12u1	amd64	auto
+ libsystemd0	252.39-1~deb12u2	amd64	auto
+ libtasn1-6	4.19.0-2+deb12u1	amd64	auto
++libtext-iconv-perl	1.7-8	amd64	auto
+ libthai-data	0.1.29-1	all	auto
+ libthai0	0.1.29-1	amd64	auto
+ libthunarx-3-0	4.18.4-1	amd64	auto
+@@ -530,6 +536,7 @@ media-types	10.0.0	all	auto
+ mercurial	6.3.2-1+deb12u1	amd64	manual
+ mercurial-common	6.3.2-1+deb12u1	all	auto
+ mount	2.38.1-5+deb12u3	amd64	auto
++mousepad	0.5.10-2	amd64	manual
+ mysql-common	5.8+1.1.0	all	auto
+ ncurses-base	6.4-4	all	auto
+ ncurses-bin	6.4-4	amd64	auto
+@@ -549,7 +556,6 @@ pinentry-gnome3	1.2.1-1	amd64	auto
+ pkg-config	1.8.1-1	amd64	auto
+ pkgconf	1.8.1-1	amd64	auto
+ pkgconf-bin	1.8.1-1	amd64	auto
+-plank	0.11.89-4+b1	amd64	manual
+ poppler-data	0.4.12-1	all	auto
+ procps	2:4.0.2-3	amd64	manual
+ python3	3.11.2-1+b1	amd64	manual
+@@ -588,6 +594,7 @@ x11proto-core-dev	2022.1-1	all	auto
+ x11proto-dev	2022.1-1	all	auto
+ xdg-utils	1.1.3-4.1	all	auto
+ xdotool	1:3.20160805.1-5	amd64	manual
++xfce4-appfinder	4.18.0-1	amd64	manual
+ xfce4-helpers	4.18.2-1	amd64	auto
+ xfce4-panel	4.18.2-1	amd64	manual
+ xfce4-settings	4.18.2-1	amd64	manual
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/README.md b/deploy/linux-desktop/runtime-desktop-xfce/README.md
+index 9549a9b221327cc9a6e06b7d7abffe07b7cbe625..405363d7cacea7db70041af3d002179c61ea4308 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/README.md
++++ b/deploy/linux-desktop/runtime-desktop-xfce/README.md
+@@ -1,16 +1,37 @@
+-# Xfce / Plank desktop
++# Xfce desktop
+ 
+ Files that `../assemble-runtime.py` installs into the application layer.
+ 
+ - `cindy-linux-desktop`: PID 1 wrapper, started by `cindy-seccomp`. It requires
+   unprivileged user namespaces, starts the session bus, the keyring (managed instances),
+-  Xvfb and `xfce-session`, then Cindy. On stop Cindy gets up to 45 s before its
++  a 1600×1000 Xvfb and `xfce-session`, then Cindy. On stop Cindy gets up to 45 s before its
+   dependencies are stopped. The label `io.cindy.entrypoint-sha256` records its SHA-256.
+-- `xfce-session`: starts xfsettingsd, xfwm4, xfdesktop and Plank, and signals readiness
+-  once the window manager and Dock reserve their space. Plank is restarted at most three
+-  times a minute; any other exit ends the session.
+-- `apply-appearance.py`, `apply-dock.py`, `apply-dock-apps.py`: theme, wallpaper, Dock
+-  settings and pinned Terminal and Chrome. Each runs once per home (markers in
++  It exports `GTK_A11Y=atspi` (and clears `NO_AT_BRIDGE`): the session bus starts the AT-SPI
++  bus from `at-spi2-core` on demand, so GTK and Chromium interfaces are readable by assistive
++  and computer-use tools.
++- `xfce-session`: starts xfsettingsd, xfwm4, xfdesktop and the Xfce panel in the home
++  directory, with `SHELL=/bin/bash` for programs started from the desktop, and signals
++  readiness once the window manager runs and the panel reserves its space. The panel is
++  restarted at most three times a minute; any other exit ends the session. Once ready it
++  starts `main-window.py maximize-once` and `run-user-autostart.py` in the background. No
++  file manager stays resident: D-Bus starts Thunar when it is used.
++- `apply-panel.py`: the cloud host's panel, at the bottom, full width and locked: the
++  applications menu; launchers for Cindy, Chrome, the file manager and the terminal; window
++  buttons; the status tray and the clock. It runs before the panel first starts and moves
++  earlier panel settings to `~/.config/cindy-desktop/panel-cloud-host-v1-before/`. The panel
++  copies its launchers' desktop entries into the home, so the `cindy-dock-*` programs they
++  run keep their paths. On every start it also keeps the application finder from staying in
++  the background after use (`/enable-service` false), unless the user has set that option.
++- `main-window.py`: `activate` shows Cindy's main window. The Cindy entry of the panel and
++  the menu (`com.cindy.cloud-cindy.desktop`, `cindy-dock-cindy`) runs it, because the wrapper
++  already runs Cindy. `maximize-once` maximizes the window the first time a home starts this
++  desktop; Cindy keeps its own window state afterwards.
++- `run-user-autostart.py`: starts the user's own autostart entries (`~/.config/autostart`,
++  in the persistent home) with `gio launch`, honoring `Hidden`, `X-GNOME-Autostart-enabled`,
++  `OnlyShowIn`/`NotShowIn` and `TryExec`. System entries in `/etc/xdg/autostart` are not run,
++  and Cindy's own login item is skipped because this wrapper starts Cindy.
++- `apply-appearance.py`, `apply-desktop.py`, `apply-panel.py`: theme, window manager and
++  wallpaper settings, and the panel. Each runs once per home (markers in
+   `~/.config/cindy-desktop/`) and keeps unrelated settings. `~/.local/share` is not used.
+   After them the session writes the [agent Skills](../runtime-skills/README.md); a
+   failure of that step does not stop the session.
+@@ -21,9 +42,11 @@ Files that `../assemble-runtime.py` installs into the application layer.
+   `cindy-dock-chrome` uses a personal Chrome profile with its sandbox and the keyring.
+ - `helpers.rc`, `cindy-cloud-chrome.helper.desktop`: links opened by Cindy use the same
+   Chrome unless the user's own `helpers.rc` says otherwise.
++- `cindy-cloud.menu`: merged into the applications menu, so the panel's Chrome is its only
++  Chrome. The package's own entry (default profile) stays installed for file and link types.
++  Cindy's authorization browser is a separate Chrome it starts through `/usr/bin/chromium`.
+ - `seccomp.json`: the syscall allowlist. `cindy-seccomp` answers `clone3` and
+   `faccessat2` with ENOSYS, so libc uses the allowed older calls. Do not replace the
+   profile with Unconfined.
+-- [`plank/`](plank/README.md): `libplank` without the Preferences panel.
+ 
+ The desktop packages come from [the dependency base](../runtime-base/README.md).
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/apply-appearance.py b/deploy/linux-desktop/runtime-desktop-xfce/apply-appearance.py
+index be465f94713b5430e33c80d9e203a15bbd752346..2a716b29c247ed548753895d940fa0823703efa8 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/apply-appearance.py
++++ b/deploy/linux-desktop/runtime-desktop-xfce/apply-appearance.py
+@@ -16,12 +16,6 @@ def update(channel,values):
+  tmp=p.with_suffix('.tmp');ET.ElementTree(root).write(tmp,encoding='UTF-8',xml_declaration=True);tmp.chmod(0o600);tmp.replace(p)
+ update('xfwm4',[('general/theme','string','Arc')])
+ update('xsettings',[('Net/ThemeName','string','Arc'),('Net/IconThemeName','string','Papirus')])
+-update('xfce4-panel',[
+- ('panels/panel-1/position','string','p=0;x=640;y=764'),('panels/panel-1/size','uint','48'),
+- ('panels/panel-1/icon-size','uint','32'),('panels/panel-1/length','uint','1'),
+- ('panels/panel-1/length-adjust','bool','true'),('panels/panel-1/position-locked','bool','true'),
+- ('plugins/plugin-1/expand','bool','false'),('plugins/plugin-1/grouping','uint','1'),
+- ('plugins/plugin-1/show-labels','bool','false')])
+ # GTK defaults are available before xfsettingsd claims the XSettings selection.
+ # This also gives early-starting panel widgets the unmodified packaged theme.
+ gtk=home/'.config/gtk-3.0/settings.ini'
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/apply-desktop.py b/deploy/linux-desktop/runtime-desktop-xfce/apply-desktop.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca19906427b4cd983061d738e272e306e677c550
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/apply-desktop.py
+@@ -0,0 +1,26 @@
++"""Apply native Xfce window manager and desktop settings once per home. Preserve unrelated user settings."""
++import pathlib,xml.etree.ElementTree as ET
++home=pathlib.Path.home(); config=home/'.config'
++# The marker keeps its name from when this also set up Plank: homes that have it already have
++# these settings, and keep any change made to them since.
++marker=config/'cindy-desktop/plank-matte-v1'
++if marker.exists():raise SystemExit(0)
++def update(channel,values):
++ p=config/'xfce4/xfconf/xfce-perchannel-xml'/(channel+'.xml')
++ p.parent.mkdir(parents=True,exist_ok=True)
++ root=ET.parse(p).getroot() if p.exists() else ET.Element('channel',name=channel,version='1.0')
++ for path,t,value in values:
++  node=root
++  for name in path.strip('/').split('/'):
++   child=next((n for n in node if n.tag=='property' and n.get('name')==name),None)
++   if child is None:child=ET.SubElement(node,'property',name=name,type='empty')
++   node=child
++  node.set('type',t);node.set('value',str(value))
++ tmp=p.with_suffix('.tmp');ET.ElementTree(root).write(tmp,encoding='UTF-8',xml_declaration=True);tmp.chmod(0o600);tmp.replace(p)
++update('xfwm4',[('general/theme','string','Arc'),('general/use_compositing','bool','true'),('general/show_dock_shadow','bool','false')])
++values=[('desktop-icons/style','int','0'),('desktop-menu/show','bool','false'),('windowlist-menu/show','bool','false')]
++for workspace in range(4):
++ prefix=f'backdrop/screen0/monitorscreen/workspace{workspace}/'
++ values += [(prefix+'last-image','string','/usr/share/backgrounds/xfce/xfce-blue.jpg'),(prefix+'image-style','int','5'),(prefix+'color-style','int','0')]
++update('xfce4-desktop',values)
++marker.parent.mkdir(parents=True,exist_ok=True);marker.write_text('Arc window manager and desktop settings; packaged resources\n');marker.chmod(0o600)
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/apply-panel.py b/deploy/linux-desktop/runtime-desktop-xfce/apply-panel.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..db74ca8f0bd55d35b0e824935023113bf0153dfa
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/apply-panel.py
+@@ -0,0 +1,117 @@
++"""Seed the cloud host's Xfce panel once per home, before the panel first starts.
++
++Bottom, full width and locked, as on the cloud host: the applications menu; launchers for
++Cindy, Chrome, the file manager and the terminal; window buttons; the status tray and the
++clock. On its first start the panel copies the launchers' desktop entries to
++~/.config/xfce4/panel/. Panel settings the home already had are moved to
++~/.config/cindy-desktop/ first.
++
++On every start, unless the user has chosen otherwise, the application finder that the menu's
++Run Program entry opens exits with its window instead of staying in the background.
++"""
++import pathlib
++import shutil
++import xml.etree.ElementTree as ET
++
++LAUNCHERS = ['com.cindy.cloud-cindy.desktop', 'com.cindy.cloud-chrome.desktop',
++             'xfce4-file-manager.desktop', 'com.cindy.cloud-terminal.desktop']
++PANEL = '''<?xml version="1.0" encoding="UTF-8"?>
++<channel name="xfce4-panel" version="1.0">
++  <property name="configver" type="int" value="2"/>
++  <property name="panels" type="array">
++    <value type="int" value="1"/>
++    <property name="dark-mode" type="bool" value="true"/>
++    <property name="panel-1" type="empty">
++      <property name="position" type="string" value="p=10;x=0;y=0"/>
++      <property name="position-locked" type="bool" value="true"/>
++      <property name="length" type="uint" value="100"/>
++      <property name="size" type="uint" value="50"/>
++      <property name="icon-size" type="uint" value="26"/>
++      <property name="background-style" type="uint" value="1"/>
++      <property name="background-rgba" type="array">
++        <value type="double" value="0.071"/>
++        <value type="double" value="0.094"/>
++        <value type="double" value="0.149"/>
++        <value type="double" value="1.0"/>
++      </property>
++      <property name="plugin-ids" type="array">
++{ids}
++      </property>
++    </property>
++  </property>
++  <property name="plugins" type="empty">
++    <property name="plugin-1" type="string" value="applicationsmenu">
++      <property name="show-button-title" type="bool" value="false"/>
++    </property>
++{launchers}
++    <property name="plugin-6" type="string" value="tasklist">
++      <property name="grouping" type="uint" value="1"/>
++    </property>
++    <property name="plugin-7" type="string" value="separator">
++      <property name="expand" type="bool" value="true"/>
++      <property name="style" type="uint" value="0"/>
++    </property>
++    <property name="plugin-8" type="string" value="systray"/>
++    <property name="plugin-9" type="string" value="clock"/>
++  </property>
++</channel>
++'''
++LAUNCHER = '''    <property name="plugin-{id}" type="string" value="launcher">
++      <property name="items" type="array">
++        <value type="string" value="{path}"/>
++      </property>
++    </property>'''
++
++
++def panel(applications):
++    ids = '\n'.join(f'        <value type="int" value="{plugin}"/>' for plugin in range(1, 10))
++    launchers = '\n'.join(LAUNCHER.format(id=plugin, path=applications / name)
++                          for plugin, name in enumerate(LAUNCHERS, start=2))
++    return PANEL.format(ids=ids, launchers=launchers)
++
++
++def quiet_appfinder(home):
++    """Set xfce4-appfinder's /enable-service to false when the user has not set it."""
++    channel = home / '.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-appfinder.xml'
++    if channel.exists():
++        root = ET.parse(channel).getroot()
++        if any(node.get('name') == 'enable-service' for node in root.findall('property')):
++            return
++    else:
++        root = ET.Element('channel', {'name': 'xfce4-appfinder', 'version': '1.0'})
++    ET.SubElement(root, 'property', {'name': 'enable-service', 'type': 'bool', 'value': 'false'})
++    channel.parent.mkdir(parents=True, exist_ok=True)
++    temporary = channel.with_suffix('.tmp')
++    ET.ElementTree(root).write(temporary, encoding='UTF-8', xml_declaration=True)
++    temporary.chmod(0o600)
++    temporary.replace(channel)
++
++
++def seed(home, applications):
++    config = home / '.config'
++    marker = config / 'cindy-desktop/panel-cloud-host-v1'
++    if marker.exists():
++        return
++    for name in LAUNCHERS:
++        if not (applications / name).is_file():
++            raise RuntimeError('PANEL_LAUNCHER_MISSING:' + name)
++    channel = config / 'xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'
++    backup = config / 'cindy-desktop/panel-cloud-host-v1-before'
++    for old in (channel, config / 'xfce4/panel'):
++        # A rerun after an interruption keeps the first copy.
++        if old.exists() and not (backup / old.name).exists():
++            backup.mkdir(parents=True, exist_ok=True)
++            shutil.move(str(old), str(backup / old.name))
++    channel.parent.mkdir(parents=True, exist_ok=True)
++    temporary = channel.with_suffix('.tmp')
++    temporary.write_text(panel(applications))
++    temporary.chmod(0o600)
++    temporary.replace(channel)
++    marker.parent.mkdir(parents=True, exist_ok=True)
++    marker.write_text('Cloud host panel: menu, launchers, window buttons, tray and clock\n')
++    marker.chmod(0o600)
++
++
++if __name__ == '__main__':
++    seed(pathlib.Path.home(), pathlib.Path('/usr/share/applications'))
++    quiet_appfinder(pathlib.Path.home())
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/cindy-cloud.menu b/deploy/linux-desktop/runtime-desktop-xfce/cindy-cloud.menu
+new file mode 100644
+index 0000000000000000000000000000000000000000..00ff4e1ef552ca0cb66c8b9c745e98194f96e353
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/cindy-cloud.menu
+@@ -0,0 +1,14 @@
++<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
++  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
++<!-- Merged into the Xfce applications menu. The panel's Chrome (com.cindy.cloud-chrome.desktop)
++     is the menu's only Chrome; the package's own entry opens the default profile. That entry stays
++     installed for file and link types, and Cindy's authorization browser does not use the menu. -->
++<Menu>
++  <Name>Xfce</Name>
++  <Menu>
++    <Name>Network</Name>
++    <Exclude>
++      <Filename>google-chrome.desktop</Filename>
++    </Exclude>
++  </Menu>
++</Menu>
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-chrome b/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-chrome
+index 219de95e65e897671505e10ea3cd2977078708b8..8131598d656aaf8291c8be0a8a3c2f170102193e 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-chrome
++++ b/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-chrome
+@@ -1,4 +1,3 @@
+ #!/bin/sh
+ set -eu
+-export BAMF_DESKTOP_FILE_HINT="/usr/share/applications/com.cindy.cloud-chrome.desktop"
+ exec /opt/google/chrome/google-chrome --user-data-dir="$HOME/.config/google-chrome-personal" --class=Google-chrome-personal --no-first-run --no-default-browser-check --disable-dev-shm-usage --password-store=gnome-libsecret "$@"
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-cindy b/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-cindy
+new file mode 100644
+index 0000000000000000000000000000000000000000..03639810f4459bedd44757073bb5f5dc23d36e7c
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-cindy
+@@ -0,0 +1,4 @@
++#!/bin/sh
++# The panel's and the menu's Cindy entry. The instance wrapper already runs Cindy and its main
++# window cannot be closed, so show that window rather than start a second Cindy.
++exec /usr/bin/python3 /usr/local/share/cindy/session/main-window.py activate
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-terminal b/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-terminal
+index ed78cdb96330804a28620a932e084d538d37f625..1119209aaea3d1480e59497b6b8f771e2b2ef217 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-terminal
++++ b/deploy/linux-desktop/runtime-desktop-xfce/cindy-dock-terminal
+@@ -1,5 +1,4 @@
+ #!/bin/sh
+ set -eu
+-export BAMF_DESKTOP_FILE_HINT="/usr/share/applications/com.cindy.cloud-terminal.desktop"
+ cd "$HOME"
+ exec /usr/bin/xfce4-terminal --disable-server "$@" --execute /bin/bash
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/cindy-linux-desktop b/deploy/linux-desktop/runtime-desktop-xfce/cindy-linux-desktop
+index c6bfc1af84caddf328509563bc81280f2e299142..dbf9a6c6b7b89e8ff8ffad40aa80f814a6376f82 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/cindy-linux-desktop
++++ b/deploy/linux-desktop/runtime-desktop-xfce/cindy-linux-desktop
+@@ -2,6 +2,10 @@
+ set -euo pipefail
+ umask 077
+ unset ELECTRON_DISABLE_SANDBOX WAYLAND_DISPLAY GNOME_KEYRING_CONTROL DBUS_SESSION_BUS_ADDRESS
++# GTK and Chromium publish their interfaces on the AT-SPI bus (at-spi2-core, started on demand
++# by the session bus), so assistive and computer-use tools can read widgets, not only pixels.
++unset NO_AT_BRIDGE
++export GTK_A11Y=atspi
+ if ! unshare --propagation=unchanged -Urmpfn true >/dev/null 2>&1; then
+   echo 'INSTANCE_SANDBOX_UNAVAILABLE' >&2
+   exit 1
+@@ -77,7 +81,7 @@ if [ -n "${CINDY_POD_DEVICE_ID:-}${CINDY_POD_MEMBERSHIP_ID:-}${CINDY_POD_KEYRING
+   fi
+   set -- "$@" --cloud-instance --password-store=gnome-libsecret
+ fi
+-Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp \
++Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp \
+   3>"$XDG_RUNTIME_DIR/display-number" &
+ xvfb=$!
+ for attempt in {1..50}; do
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/com.cindy.cloud-cindy.desktop b/deploy/linux-desktop/runtime-desktop-xfce/com.cindy.cloud-cindy.desktop
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a449d55ea18cc8e52bb8bc5623eb8661197a9c0
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/com.cindy.cloud-cindy.desktop
+@@ -0,0 +1,11 @@
++[Desktop Entry]
++Type=Application
++Terminal=false
++StartupNotify=false
++Name=Cindy
++Comment=Show the Cindy window
++Comment[zh_CN]=显示 Cindy 窗口
++Exec=/usr/local/bin/cindy-dock-cindy
++Icon=/opt/cindy/resources/icon.png
++StartupWMClass=cindy
++Categories=Development;
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/gtk-settings.ini b/deploy/linux-desktop/runtime-desktop-xfce/gtk-settings.ini
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fb5adcad7aa583eb0e4e853e813c23a35529468
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/gtk-settings.ini
+@@ -0,0 +1,3 @@
++# The panel can build its menu before xfsettingsd publishes Gtk/MenuImages.
++[Settings]
++gtk-menu-images=true
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/helpers.rc b/deploy/linux-desktop/runtime-desktop-xfce/helpers.rc
+index d9c71d3a5b0baeca7311d63beb8162cfdb878afc..137e4b4aec0f805f2c79bdc9ccb07aeaa4e9cb17 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/helpers.rc
++++ b/deploy/linux-desktop/runtime-desktop-xfce/helpers.rc
+@@ -3,7 +3,7 @@
+ #
+ # Copyright (c) 2005-2006 Benedikt Meurer <benny@xfce.org>
+ #
+-# Cloud desktop: links open in the Dock's personal Chrome profile. A user's
++# Cloud desktop: links open in the panel's personal Chrome profile. A user's
+ # ~/.config/xfce4/helpers.rc still takes precedence.
+ 
+ WebBrowser=cindy-cloud-chrome
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/main-window.py b/deploy/linux-desktop/runtime-desktop-xfce/main-window.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5163003b71e6e6ed67878c1ddf0b8f2d55f9c6f7
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/main-window.py
+@@ -0,0 +1,178 @@
++"""Cindy's main window on the cloud desktop.
++
++  activate       show the window: un-minimize, raise and focus it. The panel's and the menu's
++                 Cindy entry run this: the instance wrapper already runs Cindy, and a second
++                 copy must not start.
++  maximize-once  maximize the window the first time a home starts this desktop. Cindy saves
++                 its own window state, so a size the user picks later stays.
++
++The main window is the first normal, non-transient window of class "cindy" in the window
++manager's client list, which is in mapping order; Cindy maps its main window first.
++"""
++import ctypes
++import pathlib
++import sys
++import time
++
++MAXIMIZED = {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'}
++
++
++def choose(windows):
++    """The main window from (window, classes, types, transient, states) rows in client-list order."""
++    for window, classes, types, transient, states in windows:
++        if transient or '_NET_WM_STATE_SKIP_TASKBAR' in states:
++            continue
++        if types and '_NET_WM_WINDOW_TYPE_NORMAL' not in types:
++            continue
++        if 'cindy' in {name.lower() for name in classes}:
++            return window
++    return None
++
++
++class ClientMessage(ctypes.Structure):
++    _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong), ('send_event', ctypes.c_int),
++                ('display', ctypes.c_void_p), ('window', ctypes.c_ulong), ('message_type', ctypes.c_ulong),
++                ('format', ctypes.c_int), ('data', ctypes.c_long * 5)]
++
++
++class Event(ctypes.Union):
++    _fields_ = [('xclient', ClientMessage), ('pad', ctypes.c_long * 24)]
++
++
++ERROR_HANDLER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
++
++
++class Display:
++    """The few Xlib calls needed here, through ctypes: python3-xlib is not installed."""
++
++    def __init__(self):
++        x = self.x = ctypes.CDLL('libX11.so.6')
++        x.XOpenDisplay.restype = ctypes.c_void_p
++        x.XOpenDisplay.argtypes = [ctypes.c_char_p]
++        x.XSetErrorHandler.restype = ctypes.c_void_p
++        x.XSetErrorHandler.argtypes = [ERROR_HANDLER]
++        x.XDefaultRootWindow.restype = ctypes.c_ulong
++        x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
++        x.XInternAtom.restype = ctypes.c_ulong
++        x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
++        x.XGetAtomName.restype = ctypes.c_void_p
++        x.XGetAtomName.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
++        x.XGetWindowProperty.argtypes = [
++            ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long, ctypes.c_int,
++            ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
++            ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_void_p)]
++        x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.c_void_p]
++        x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
++        x.XFree.argtypes = [ctypes.c_void_p]
++        # A window can close between listing and reading it. Xlib's default handler would
++        # end the process on that error; ignore it instead.
++        self.handler = ERROR_HANDLER(lambda display, error: 0)
++        x.XSetErrorHandler(self.handler)
++        self.display = x.XOpenDisplay(None)
++        if not self.display:
++            raise SystemExit('DISPLAY_UNAVAILABLE')
++        self.root = x.XDefaultRootWindow(self.display)
++        self.atoms = {}
++
++    def atom(self, name):
++        if name not in self.atoms:
++            self.atoms[name] = self.x.XInternAtom(self.display, name.encode(), 0)
++        return self.atoms[name]
++
++    def atom_name(self, atom):
++        pointer = self.x.XGetAtomName(self.display, atom)
++        if not pointer:
++            return ''
++        try:
++            return ctypes.string_at(pointer).decode()
++        finally:
++            self.x.XFree(pointer)
++
++    def property(self, window, name):
++        """A 32-bit property as a list of ints, an 8-bit one as bytes, otherwise None."""
++        kind, size, count, rest, data = (ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(),
++                                         ctypes.c_ulong(), ctypes.c_void_p())
++        status = self.x.XGetWindowProperty(self.display, window, self.atom(name), 0, 4096, 0, 0,
++                                           ctypes.byref(kind), ctypes.byref(size), ctypes.byref(count),
++                                           ctypes.byref(rest), ctypes.byref(data))
++        if status != 0 or not data.value:
++            return None
++        try:
++            if size.value == 32:  # Xlib hands out 32-bit items as C longs.
++                return list((ctypes.c_ulong * count.value).from_address(data.value))
++            if size.value == 8:
++                return ctypes.string_at(data.value, count.value)
++            return None
++        finally:
++            self.x.XFree(data)
++
++    def states(self, window):
++        return {self.atom_name(atom) for atom in self.property(window, '_NET_WM_STATE') or []}
++
++    def windows(self):
++        rows = []
++        for window in self.property(self.root, '_NET_CLIENT_LIST') or []:
++            classes = [part.decode(errors='replace')
++                       for part in (self.property(window, 'WM_CLASS') or b'').split(b'\0') if part]
++            types = {self.atom_name(atom) for atom in self.property(window, '_NET_WM_WINDOW_TYPE') or []}
++            transient = any(self.property(window, 'WM_TRANSIENT_FOR') or [])
++            rows.append((window, classes, types, transient, self.states(window)))
++        return rows
++
++    def message(self, window, kind, *data):
++        """Ask the window manager to change the window (an EWMH client message)."""
++        event = Event()
++        event.xclient.type = 33  # ClientMessage
++        event.xclient.send_event = 1
++        event.xclient.display = self.display
++        event.xclient.window = window
++        event.xclient.message_type = self.atom(kind)
++        event.xclient.format = 32
++        for index, value in enumerate(data):
++            event.xclient.data[index] = value
++        redirect = (1 << 20) | (1 << 19)  # SubstructureRedirectMask | SubstructureNotifyMask
++        self.x.XSendEvent(self.display, self.root, 0, redirect, ctypes.byref(event))
++        self.x.XSync(self.display, 0)
++
++
++def activate(display):
++    window = choose(display.windows())
++    if window is not None:
++        # Source 2 marks a request on the user's behalf, as from a taskbar: the window
++        # manager un-minimizes, raises and focuses the window.
++        display.message(window, '_NET_ACTIVE_WINDOW', 2, 0, 0)
++
++
++def maximize_once(display, marker, wait=300, settle=3, sleep=time.sleep, clock=time.monotonic):
++    if marker.exists():
++        return
++    deadline = clock() + wait
++    window = choose(display.windows())
++    while window is None:
++        if clock() > deadline:
++            return  # Cindy did not show its window; the next start tries again.
++        sleep(1)
++        window = choose(display.windows())
++    sleep(settle)  # Cindy restores its saved size and state right after showing the window.
++    for _ in range(5):
++        if MAXIMIZED <= display.states(window):
++            marker.parent.mkdir(parents=True, exist_ok=True)
++            marker.write_text('Cindy main window maximized once by the cloud desktop\n')
++            return
++        display.message(window, '_NET_WM_STATE', 1, display.atom('_NET_WM_STATE_MAXIMIZED_VERT'),
++                        display.atom('_NET_WM_STATE_MAXIMIZED_HORZ'), 2, 0)
++        sleep(1)
++
++
++def main(argv):
++    if argv[1:] not in (['activate'], ['maximize-once']):
++        raise SystemExit(__doc__)
++    display = Display()
++    if argv[1] == 'activate':
++        activate(display)
++    else:
++        maximize_once(display, pathlib.Path.home() / '.config/cindy-desktop/cindy-maximized-v1')
++
++
++if __name__ == '__main__':
++    main(sys.argv)
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/run-user-autostart.py b/deploy/linux-desktop/runtime-desktop-xfce/run-user-autostart.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..51a7e2be4feb70774eb5259530d273849e8b3d45
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/run-user-autostart.py
+@@ -0,0 +1,114 @@
++"""Start the desktop user's own XDG autostart entries, once per desktop session.
++
++The session starts its components directly instead of through xfce4-session, which would
++otherwise run autostart entries. Only the user's directory ($XDG_CONFIG_HOME/autostart, by
++default ~/.config/autostart, which lives in the persistent home) is read: the image's system
++entries are either started by the session itself (keyring, accessibility bus) or not wanted
++(screensaver). Cindy is started by cindy-linux-desktop, so its own login item is skipped.
++
++Rules follow the Desktop Application Autostart Specification: Hidden=true, a disabled
++X-GNOME-Autostart-enabled, OnlyShowIn/NotShowIn for XFCE and a missing TryExec skip an entry.
++`gio launch` starts an entry the way the desktop does (field codes, Path, Terminal). A failure
++only skips that entry; the script never fails the session.
++"""
++import configparser
++import os
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++DESKTOP = 'XFCE'
++# gio only spawns the entry and returns; a stuck launch must not hold the session.
++LAUNCH_TIMEOUT_SECONDS = 10
++MAX_ENTRIES = 64
++
++
++def autostart_directory(env=os.environ):
++    config = env.get('XDG_CONFIG_HOME') or ''
++    base = Path(config) if os.path.isabs(config) else Path(env.get('HOME') or Path.home()) / '.config'
++    return base / 'autostart'
++
++
++def read_entry(path):
++    parser = configparser.RawConfigParser(interpolation=None, strict=False, delimiters=('=',),
++                                          comment_prefixes=('#',), inline_comment_prefixes=None)
++    parser.optionxform = str
++    try:
++        parser.read_string(path.read_text(encoding='utf-8'), source=str(path))
++    except (OSError, UnicodeDecodeError, configparser.Error):
++        return None
++    if not parser.has_section('Desktop Entry'):
++        return None
++    return {key: value.strip() for key, value in parser.items('Desktop Entry')}
++
++
++def is_true(value):
++    return (value or '').strip().lower() == 'true'
++
++
++def desktops(value):
++    return [item.strip() for item in (value or '').split(';') if item.strip()]
++
++
++def executable(command, env=os.environ):
++    if os.path.isabs(command):
++        return os.path.isfile(command) and os.access(command, os.X_OK)
++    return shutil.which(command, path=env.get('PATH')) is not None
++
++
++def skip_reason(entry, env=os.environ):
++    """Why an entry is not started, or None to start it."""
++    if entry is None:
++        return 'unreadable'
++    if entry.get('Type', 'Application') != 'Application':
++        return 'not an application'
++    if is_true(entry.get('Hidden')):
++        return 'hidden'
++    if (entry.get('X-GNOME-Autostart-enabled') or '').strip().lower() == 'false':
++        return 'disabled'
++    only = desktops(entry.get('OnlyShowIn'))
++    if only and DESKTOP not in only:
++        return 'other desktop'
++    if DESKTOP in desktops(entry.get('NotShowIn')):
++        return 'excluded from this desktop'
++    if is_true(entry.get('X-Cindy-Login-Item')):
++        return 'Cindy is started by the session'
++    if not entry.get('Exec'):
++        return 'no Exec'
++    try_exec = entry.get('TryExec')
++    if try_exec and not executable(try_exec, env):
++        return 'TryExec not found'
++    return None
++
++
++def launch(path):
++    subprocess.run(['gio', 'launch', str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
++                   stderr=subprocess.DEVNULL, timeout=LAUNCH_TIMEOUT_SECONDS, check=True,
++                   start_new_session=True)
++
++
++def run(env=os.environ, start=launch, log=sys.stderr):
++    directory = autostart_directory(env)
++    try:
++        paths = sorted(path for path in directory.glob('*.desktop') if path.is_file())
++    except OSError:
++        return 0
++    started = 0
++    for path in paths[:MAX_ENTRIES]:
++        reason = skip_reason(read_entry(path), env)
++        if reason:
++            print(f'autostart: skipped {path.name}: {reason}', file=log)
++            continue
++        try:
++            start(path)
++            started += 1
++        except (OSError, subprocess.SubprocessError) as error:
++            print(f'autostart: {path.name} did not start: {type(error).__name__}', file=log)
++    if len(paths) > MAX_ENTRIES:
++        print(f'autostart: only the first {MAX_ENTRIES} entries were considered', file=log)
++    return started
++
++
++if __name__ == '__main__':
++    run()
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/test_apply_panel.py b/deploy/linux-desktop/runtime-desktop-xfce/test_apply_panel.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..210fa4e96afaa7d76426945d4600477a4abbfc04
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/test_apply_panel.py
+@@ -0,0 +1,97 @@
++"""The session runs apply-panel.py before the panel first starts. These tests run its seed
++against a temporary home and stand-in desktop entries."""
++import importlib.util
++import shutil
++import tempfile
++import unittest
++import xml.etree.ElementTree as ET
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++spec = importlib.util.spec_from_file_location('apply_panel', HERE / 'apply-panel.py')
++panel = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(panel)
++
++
++class ApplyPanelTest(unittest.TestCase):
++    def setUp(self):
++        self.root = Path(tempfile.mkdtemp())
++        self.addCleanup(shutil.rmtree, self.root)
++        self.home = self.root / 'home'
++        self.applications = self.root / 'applications'
++        self.applications.mkdir()
++        for name in panel.LAUNCHERS:
++            (self.applications / name).write_text('[Desktop Entry]\n')
++        self.config = self.home / '.config'
++        self.channel = self.config / 'xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'
++        self.marker = self.config / 'cindy-desktop/panel-cloud-host-v1'
++
++    def test_seeds_the_cloud_host_layout(self):
++        panel.seed(self.home, self.applications)
++        root = ET.parse(self.channel).getroot()
++        plugins = root.find("property[@name='plugins']")
++        self.assertEqual([p.get('value') for p in plugins],
++                         ['applicationsmenu', 'launcher', 'launcher', 'launcher', 'launcher',
++                          'tasklist', 'separator', 'systray', 'clock'])
++        items = [p.find("property[@name='items']/value").get('value')
++                 for p in plugins if p.get('value') == 'launcher']
++        self.assertEqual(items, [str(self.applications / name) for name in panel.LAUNCHERS])
++        first = root.find("property[@name='panels']/property[@name='panel-1']")
++        settings = {p.get('name'): p.get('value') for p in first}
++        self.assertEqual(settings['position'], 'p=10;x=0;y=0')  # bottom edge
++        self.assertEqual(settings['length'], '100')
++        self.assertEqual(settings['position-locked'], 'true')
++        ids = [v.get('value') for v in first.find("property[@name='plugin-ids']")]
++        self.assertEqual(ids, [p.get('name').removeprefix('plugin-') for p in plugins])
++        self.assertEqual(self.channel.stat().st_mode & 0o777, 0o600)
++        self.assertTrue(self.marker.is_file())
++
++    def test_moves_settings_the_home_had_aside(self):
++        self.channel.parent.mkdir(parents=True)
++        self.channel.write_text('<channel name="xfce4-panel" version="1.0"/>\n')
++        launcher = self.config / 'xfce4/panel/launcher-2'
++        launcher.mkdir(parents=True)
++        (launcher / 'item.desktop').write_text('[Desktop Entry]\n')
++        panel.seed(self.home, self.applications)
++        backup = self.config / 'cindy-desktop/panel-cloud-host-v1-before'
++        self.assertEqual((backup / 'xfce4-panel.xml').read_text(), '<channel name="xfce4-panel" version="1.0"/>\n')
++        self.assertTrue((backup / 'panel/launcher-2/item.desktop').is_file())
++        self.assertFalse((self.config / 'xfce4/panel').exists())
++        self.assertIn('applicationsmenu', self.channel.read_text())
++
++    def test_runs_once_per_home(self):
++        panel.seed(self.home, self.applications)
++        self.channel.write_text('changed later by the user\n')
++        panel.seed(self.home, self.applications)
++        self.assertEqual(self.channel.read_text(), 'changed later by the user\n')
++
++    def test_a_missing_launcher_stops_before_anything_is_written(self):
++        (self.applications / 'com.cindy.cloud-cindy.desktop').unlink()
++        with self.assertRaisesRegex(RuntimeError, 'PANEL_LAUNCHER_MISSING:com.cindy.cloud-cindy.desktop'):
++            panel.seed(self.home, self.applications)
++        self.assertFalse(self.channel.exists())
++        self.assertFalse(self.marker.exists())
++
++
++    def test_application_finder_quits_with_its_window_unless_the_user_chose(self):
++        finder = self.config / 'xfce4/xfconf/xfce-perchannel-xml/xfce4-appfinder.xml'
++        def setting():
++            root = ET.parse(finder).getroot()
++            return [(p.get('name'), p.get('value')) for p in root.findall('property')]
++        panel.quiet_appfinder(self.home)
++        self.assertEqual(setting(), [('enable-service', 'false')])
++        self.assertEqual(finder.stat().st_mode & 0o777, 0o600)
++        # A home that used the finder keeps its other settings.
++        finder.write_text('<channel name="xfce4-appfinder" version="1.0">'
++                          '<property name="last" type="empty"/></channel>')
++        panel.quiet_appfinder(self.home)
++        self.assertEqual(setting(), [('last', None), ('enable-service', 'false')])
++        # The user's own choice stays.
++        finder.write_text('<channel name="xfce4-appfinder" version="1.0">'
++                          '<property name="enable-service" type="bool" value="true"/></channel>')
++        panel.quiet_appfinder(self.home)
++        self.assertEqual(setting(), [('enable-service', 'true')])
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/test_main_window.py b/deploy/linux-desktop/runtime-desktop-xfce/test_main_window.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2dcd1cdb245fedab749d9ccbb8ba2e72856730f7
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/test_main_window.py
+@@ -0,0 +1,100 @@
++"""main-window.py finds Cindy's main window in the window manager's client list, shows it for
++the panel and maximizes it once per home. These tests drive it with a stand-in display."""
++import importlib.util
++import shutil
++import tempfile
++import unittest
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++spec = importlib.util.spec_from_file_location('main_window', HERE / 'main-window.py')
++main_window = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(main_window)
++
++NORMAL = {'_NET_WM_WINDOW_TYPE_NORMAL'}
++MAXIMIZED = {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'}
++
++
++class FakeDisplay:
++    """Rows as Display.windows() returns them; a window manager that honours requests unless told not to."""
++
++    def __init__(self, rows, honour=True):
++        self.rows, self.honour, self.sent = rows, honour, []
++        self.current = {row[0]: set(row[4]) for row in rows}
++
++    def windows(self):
++        return [(window, classes, types, transient, set(self.current[window]))
++                for window, classes, types, transient, _ in self.rows]
++
++    def states(self, window):
++        return set(self.current[window])
++
++    def atom(self, name):
++        return name
++
++    def message(self, window, kind, *data):
++        self.sent.append((window, kind) + data)
++        if self.honour and kind == '_NET_WM_STATE' and data[0] == 1:
++            self.current[window] |= {data[1], data[2]}
++
++
++def cindy(window, states=(), types=NORMAL, transient=False):
++    return (window, ['cindy', 'cindy'], set(types), transient, set(states))
++
++
++class MainWindowTest(unittest.TestCase):
++    def setUp(self):
++        self.root = Path(tempfile.mkdtemp())
++        self.addCleanup(shutil.rmtree, self.root)
++        self.marker = self.root / 'home/.config/cindy-desktop/cindy-maximized-v1'
++
++    def maximize(self, display, wait=300):
++        main_window.maximize_once(display, self.marker, wait=wait, settle=0,
++                                  sleep=lambda seconds: None, clock=iter(range(1000)).__next__)
++
++    def test_the_first_normal_cindy_window_is_the_main_window(self):
++        rows = [(1, ['plank', 'Plank'], {'_NET_WM_WINDOW_TYPE_DOCK'}, False, set()),
++                (2, ['xfdesktop', 'Xfdesktop'], {'_NET_WM_WINDOW_TYPE_DESKTOP'}, False, set()),
++                cindy(3, transient=True),
++                cindy(4, states={'_NET_WM_STATE_SKIP_TASKBAR'}),
++                cindy(5, types={'_NET_WM_WINDOW_TYPE_DIALOG'}),
++                (6, ['Cindy', 'Cindy'], set(), False, set()),
++                cindy(7)]
++        self.assertEqual(main_window.choose(rows), 6)
++        self.assertIsNone(main_window.choose(rows[:5]))
++
++    def test_activate_asks_the_window_manager_to_show_the_main_window(self):
++        display = FakeDisplay([cindy(9, states={'_NET_WM_STATE_HIDDEN'})])
++        main_window.activate(display)
++        self.assertEqual(display.sent, [(9, '_NET_ACTIVE_WINDOW', 2, 0, 0)])
++        empty = FakeDisplay([])
++        main_window.activate(empty)
++        self.assertEqual(empty.sent, [])
++
++    def test_maximizes_once_and_remembers(self):
++        display = FakeDisplay([cindy(9)])
++        self.maximize(display)
++        self.assertEqual(display.sent, [(9, '_NET_WM_STATE', 1, '_NET_WM_STATE_MAXIMIZED_VERT',
++                                         '_NET_WM_STATE_MAXIMIZED_HORZ', 2, 0)])
++        self.assertTrue(self.marker.is_file())
++        later = FakeDisplay([cindy(9)])
++        self.maximize(later)
++        self.assertEqual(later.sent, [])
++
++    def test_a_window_cindy_restored_maximized_is_left_alone(self):
++        display = FakeDisplay([cindy(9, states=MAXIMIZED)])
++        self.maximize(display)
++        self.assertEqual(display.sent, [])
++        self.assertTrue(self.marker.is_file())
++
++    def test_no_window_or_no_effect_leaves_the_next_start_to_try(self):
++        self.maximize(FakeDisplay([]), wait=5)
++        self.assertFalse(self.marker.exists())
++        stubborn = FakeDisplay([cindy(9)], honour=False)
++        self.maximize(stubborn)
++        self.assertEqual(len(stubborn.sent), 5)
++        self.assertFalse(self.marker.exists())
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/test_run_user_autostart.py b/deploy/linux-desktop/runtime-desktop-xfce/test_run_user_autostart.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1eb17d0887e044f929595809b50d834530b881f
+--- /dev/null
++++ b/deploy/linux-desktop/runtime-desktop-xfce/test_run_user_autostart.py
+@@ -0,0 +1,103 @@
++"""The session runs run-user-autostart.py once it is ready. These tests run the same file
++against a temporary home, with a stand-in `gio` that records what it was asked to launch."""
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++RUNNER = HERE / 'run-user-autostart.py'
++
++FAKE_GIO = """#!/bin/sh
++[ "$1" = launch ] || exit 2
++case "$(basename "$2")" in fails.desktop) exit 1 ;; esac
++basename "$2" >> "$GIO_LOG"
++"""
++
++
++class RunUserAutostartTest(unittest.TestCase):
++    def setUp(self):
++        self.root = Path(tempfile.mkdtemp())
++        self.addCleanup(shutil.rmtree, self.root)
++        self.home = self.root / 'home'
++        self.autostart = self.home / '.config/autostart'
++        self.autostart.mkdir(parents=True)
++        bin_dir = self.root / 'bin'
++        bin_dir.mkdir()
++        gio = bin_dir / 'gio'
++        gio.write_text(FAKE_GIO)
++        gio.chmod(0o755)
++        self.tool = bin_dir / 'present-tool'
++        self.tool.write_text('#!/bin/sh\n')
++        self.tool.chmod(0o755)
++        self.log = self.root / 'launched'
++        self.env = {'HOME': str(self.home), 'PATH': f'{bin_dir}:/usr/bin:/bin', 'GIO_LOG': str(self.log)}
++
++    def entry(self, name, body, directory=None):
++        (directory or self.autostart).joinpath(name).write_text(body)
++
++    def run_session(self, **env):
++        result = subprocess.run([sys.executable, '-I', str(RUNNER)], capture_output=True, text=True,
++                                env={**self.env, **env}, timeout=30)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        launched = self.log.read_text().split() if self.log.exists() else []
++        return sorted(launched), result.stderr
++
++    def test_starts_only_entries_the_spec_allows_on_xfce(self):
++        app = '[Desktop Entry]\nType=Application\nName=App\nExec=app %U\n'
++        self.entry('plain.desktop', app)
++        self.entry('untyped.desktop', '[Desktop Entry]\nName=Untyped\nExec=untyped\n')
++        self.entry('xfce-only.desktop', app + 'OnlyShowIn=XFCE;\n')
++        self.entry('try-exec.desktop', app + f'TryExec={self.tool}\n')
++        self.entry('try-exec-path.desktop', app + 'TryExec=present-tool\n')
++        self.entry('hidden.desktop', app + 'Hidden=true\n')
++        self.entry('disabled.desktop', app + 'X-GNOME-Autostart-enabled=false\n')
++        self.entry('gnome-only.desktop', app + 'OnlyShowIn=GNOME;KDE;\n')
++        self.entry('not-xfce.desktop', app + 'NotShowIn=LXQt;XFCE;\n')
++        self.entry('missing-tool.desktop', app + 'TryExec=/nonexistent/tool\n')
++        self.entry('link.desktop', '[Desktop Entry]\nType=Link\nURL=https://example.invalid/\n')
++        self.entry('no-exec.desktop', '[Desktop Entry]\nType=Application\nName=Nothing\n')
++        self.entry('broken.desktop', '[Desktop Entry]\nnot a key value line\n')
++        self.entry('no-section.desktop', 'Exec=app\n')
++        self.entry('notes.txt', app)
++        launched, log = self.run_session()
++        self.assertEqual(launched, ['plain.desktop', 'try-exec-path.desktop', 'try-exec.desktop',
++                                    'untyped.desktop', 'xfce-only.desktop'])
++        for name in ['hidden', 'disabled', 'gnome-only', 'not-xfce', 'missing-tool', 'link', 'no-exec', 'broken']:
++            self.assertIn(f'skipped {name}.desktop', log)
++
++    def test_skips_cindy_own_login_item_because_the_session_starts_cindy(self):
++        self.entry('cindy.desktop', '[Desktop Entry]\nType=Application\nName=Cindy\nExec=cindy\n'
++                                    'X-GNOME-Autostart-enabled=true\nX-Cindy-Login-Item=true\n')
++        self.entry('helper.desktop', '[Desktop Entry]\nType=Application\nName=Helper\nExec=helper\n')
++        launched, log = self.run_session()
++        self.assertEqual(launched, ['helper.desktop'])
++        self.assertIn('skipped cindy.desktop: Cindy is started by the session', log)
++
++    def test_one_failing_entry_does_not_stop_the_others(self):
++        app = '[Desktop Entry]\nType=Application\nExec=app\n'
++        self.entry('fails.desktop', app)
++        self.entry('works.desktop', app)
++        launched, log = self.run_session()
++        self.assertEqual(launched, ['works.desktop'])
++        self.assertIn('fails.desktop did not start', log)
++
++    def test_reads_an_absolute_xdg_config_home_and_ignores_a_relative_one(self):
++        other = self.root / 'config/autostart'
++        other.mkdir(parents=True)
++        self.entry('elsewhere.desktop', '[Desktop Entry]\nType=Application\nExec=app\n', other)
++        self.entry('home.desktop', '[Desktop Entry]\nType=Application\nExec=app\n')
++        self.assertEqual(self.run_session(XDG_CONFIG_HOME=str(self.root / 'config'))[0], ['elsewhere.desktop'])
++        self.log.unlink()
++        self.assertEqual(self.run_session(XDG_CONFIG_HOME='relative/config')[0], ['home.desktop'])
++
++    def test_a_home_without_autostart_entries_starts_nothing(self):
++        shutil.rmtree(self.autostart)
++        self.assertEqual(self.run_session(), ([], ''))
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/deploy/linux-desktop/runtime-desktop-xfce/xfce-session b/deploy/linux-desktop/runtime-desktop-xfce/xfce-session
+index b4b32c81fca3d995d28aac4225ccad36a2c8cfeb..0b33e1909dbd432331397484bbb0b5a036fc8714 100644
+--- a/deploy/linux-desktop/runtime-desktop-xfce/xfce-session
++++ b/deploy/linux-desktop/runtime-desktop-xfce/xfce-session
+@@ -2,28 +2,35 @@
+ set -euo pipefail
+ umask 077
+ export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce DESKTOP_SESSION=xfce
+-# D-Bus starts before Xvfb. GUI-activated services (BAMF) need its final DISPLAY.
+-dbus-update-activation-environment DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION
++# Programs started from the panel, the menu or the file manager open in the home, as in an
++# Xfce session. The account's login shell is nologin; their terminals use SHELL first. Cindy
++# keeps the wrapper's working directory and environment.
++cd "$HOME"
++export SHELL=/bin/bash
++# D-Bus starts before Xvfb. Services it starts on demand (the AT-SPI bus, Thunar) need its
++# final DISPLAY.
++dbus-update-activation-environment DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION GTK_A11Y SHELL
+ if [ -n "${XAUTHORITY:-}" ]; then dbus-update-activation-environment XAUTHORITY; fi
+ /usr/bin/python3 /usr/local/share/cindy/appearance/apply-appearance.py
+-/usr/bin/python3 /usr/local/share/cindy/appearance/apply-dock.py
+-/usr/bin/python3 /usr/local/share/cindy/appearance/apply-dock-apps.py
++/usr/bin/python3 /usr/local/share/cindy/appearance/apply-desktop.py
++/usr/bin/python3 /usr/local/share/cindy/appearance/apply-panel.py
+ # Agent Skills for this instance (runtime-skills); a failure must not stop the desktop.
+ /usr/bin/python3 /usr/local/share/cindy/agent-skills/apply-agent-skills.py || true
+ critical=()
+-dock=''
++panel=''
++helpers=()
+ cleanup() {
+   trap '' TERM INT
+   rm -f -- "$XDG_RUNTIME_DIR/desktop-ready"
+   local pid active tick
+-  for pid in "${critical[@]}" "${dock:-}"; do [ -z "$pid" ] || kill -TERM "$pid" 2>/dev/null || true; done
++  for pid in "${critical[@]}" "${panel:-}" "${helpers[@]}"; do [ -z "$pid" ] || kill -TERM "$pid" 2>/dev/null || true; done
+   for ((tick=0; tick<50; tick++)); do
+     active=0
+-    for pid in "${critical[@]}" "${dock:-}"; do if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then active=1; fi; done
++    for pid in "${critical[@]}" "${panel:-}" "${helpers[@]}"; do if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then active=1; fi; done
+     [ "$active" = 1 ] || break
+     sleep 0.05
+   done
+-  for pid in "${critical[@]}" "${dock:-}"; do [ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true; done
++  for pid in "${critical[@]}" "${panel:-}" "${helpers[@]}"; do [ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true; done
+   wait || true
+ }
+ trap cleanup EXIT
+@@ -34,37 +41,50 @@ xfwm4 --compositor=on &
+ critical+=("$!")
+ xfdesktop --disable-wm-check &
+ critical+=("$!")
+-timeout 10s gdbus call --session --dest org.ayatana.bamf --object-path /org/ayatana/bamf/matcher --method org.ayatana.bamf.matcher.RunningApplications >/dev/null
+-plank &
+-dock=$!
+-# Wait until WM and Dock reserve their screen space before launching Cindy.
++xfce4-panel &
++panel=$!
++# The panel window reserves the bottom edge (_NET_WM_STRUT_PARTIAL) once it is in place.
++panel_reserved() {
++  local window
++  for window in $(xdotool search --onlyvisible --class '^Xfce4-panel$' 2>/dev/null || true); do
++    if xprop -id "$window" _NET_WM_STRUT_PARTIAL 2>/dev/null | grep -Eq '= 0, 0, 0, [1-9][0-9]*,'; then return 0; fi
++  done
++  return 1
++}
++# Wait until the window manager runs and the panel reserves its space before launching Cindy.
+ ready=0
+ for ((tick=0; tick<100; tick++)); do
+-  for pid in "${critical[@]}" "$dock"; do kill -0 "$pid" 2>/dev/null || exit 1; done
+-  dock_window=$(xdotool search --onlyvisible --class '^Plank$' 2>/dev/null | tail -n 1) || dock_window=''
+-  if [ -n "$dock_window" ] && xprop -id "$dock_window" _NET_WM_STRUT_PARTIAL 2>/dev/null | grep -Eq '= 0, 0, 0, [1-9][0-9]*,' && xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
++  for pid in "${critical[@]}" "$panel"; do kill -0 "$pid" 2>/dev/null || exit 1; done
++  if panel_reserved && xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
+     ready=1;break
+   fi
+   sleep 0.1
+ done
+ if [ "$ready" != 1 ]; then echo INSTANCE_DESKTOP_NOT_READY >&2;exit 1;fi
+ : > "$XDG_RUNTIME_DIR/desktop-ready"
+-# A Dock restart must not tear down the session. Bound automatic recovery so
++# In the background, so the loop below keeps watching the panel; neither may stop the desktop.
++# Cindy's main window is maximized once per home; then the user's own autostart entries
++# (~/.config/autostart) start. Thunar is not kept resident: the panel or D-Bus starts it when
++# it is used, and it quits once its windows are closed, which leaves the memory to Cindy.
++/usr/bin/python3 /usr/local/share/cindy/session/main-window.py maximize-once >/dev/null 2>&1 &
++helpers+=("$!")
++/usr/bin/python3 /usr/local/share/cindy/session/run-user-autostart.py >/dev/null 2>&1 &
++# A panel restart must not tear down the session. Bound automatic recovery so
+ # a crash loop remains observable to the existing outer runtime supervisor.
+ restarts=0
+ interval_start=$SECONDS
+ while true; do
+   finished='';status=0
+-  wait -n -p finished "${critical[@]}" "$dock" || status=$?
+-  if [ "${finished:-}" != "$dock" ]; then
++  wait -n -p finished "${critical[@]}" "$panel" || status=$?
++  if [ "${finished:-}" != "$panel" ]; then
+     echo "INSTANCE_DESKTOP_DEPENDENCY_EXITED:$status" >&2;exit 1
+   fi
+-  dock=''
++  panel=''
+   if (( SECONDS - interval_start >= 60 )); then restarts=0;interval_start=$SECONDS;fi
+   restarts=$((restarts + 1))
+-  if (( restarts > 3 )); then echo INSTANCE_DOCK_RESTART_LIMIT >&2;exit 1;fi
++  if (( restarts > 3 )); then echo INSTANCE_PANEL_RESTART_LIMIT >&2;exit 1;fi
+   sleep 0.25
+   for pid in "${critical[@]}"; do kill -0 "$pid" 2>/dev/null || exit 1;done
+-  plank &
+-  dock=$!
++  xfce4-panel &
++  panel=$!
+ done
+diff --git a/deploy/linux-desktop/runtime-window-controls/README.md b/deploy/linux-desktop/runtime-window-controls/README.md
+index 7b4ca0895058ea1c31c0e1c88a609cc1d9aaf0ad..fe89e016ebcb7ccc4bdac3624e1a9cfad1b3e997 100644
+--- a/deploy/linux-desktop/runtime-window-controls/README.md
++++ b/deploy/linux-desktop/runtime-window-controls/README.md
+@@ -2,7 +2,7 @@
+ 
+ Keeps the Cindy main window open on cloud instances: the close button is hidden, and
+ close IPC and window-manager close events are blocked. Minimize, maximize, restore from
+-the Dock and orderly shutdown still work; other windows are unaffected.
++the panel and orderly shutdown still work; other windows are unaffected.
+ 
+ The main process decides by instance configuration. The main window also receives
+ `--cindy-cloud-main-window`, from which the preload derives a presentation-only flag;
+diff --git a/deploy/linux-desktop/test_source_build.py b/deploy/linux-desktop/test_source_build.py
+index c1762d441ff0dd3d8bfe98014ffc71d094201cc7..a5d1e3d1ee935d59e15c969684817e0ee6f72a6c 100644
+--- a/deploy/linux-desktop/test_source_build.py
++++ b/deploy/linux-desktop/test_source_build.py
+@@ -1,3 +1,4 @@
++import configparser
+ import importlib.util
+ import io
+ import hashlib
+@@ -11,6 +12,7 @@ import sys
+ import tempfile
+ import tarfile
+ import unittest
++import xml.etree.ElementTree as ET
+ from contextlib import redirect_stderr, redirect_stdout
+ from unittest.mock import patch
+ from pathlib import Path
+@@ -407,7 +409,7 @@ class BuildGraphTest(unittest.TestCase):
+         # Conversely, every download is checksum-pinned and its URL can name a mirror.
+         downloads = [line for text in recipes for line in text.replace('\\\n', ' ').splitlines()
+                      if line.startswith('ADD ')]
+-        self.assertGreaterEqual(len(downloads), 11)
++        self.assertGreaterEqual(len(downloads), 10)
+         for line in downloads:
+             with self.subTest(download=line):
+                 match = re.fullmatch(r'ADD --checksum=sha256:[0-9a-f]{64} +\$\{([A-Z_]+)\} \S+', line)
+@@ -445,9 +447,6 @@ class RuntimeLayerTest(unittest.TestCase):
+             p.parent.mkdir(parents=True, exist_ok=True)
+             p.write_text('fixture executable\n')
+             p.chmod(0o700)
+-        (self.artifact / 'plank/source').mkdir(parents=True)
+-        (self.artifact / 'plank/libplank.so.1.0.0').write_bytes(b'synthetic Plank library')
+-        (self.artifact / 'plank/source/notice').write_text('synthetic corresponding source')
+         self.layer = self.root / 'layer'
+         subprocess.run([sys.executable, str(HERE / 'assemble-runtime.py'),
+                         str(self.artifact), str(self.layer)], check=True)
+@@ -455,10 +454,6 @@ class RuntimeLayerTest(unittest.TestCase):
+     def test_complete_layer_and_sources(self):
+         result = audit.audit(self.layer)
+         self.assertTrue(result['layerSha256'])
+-        self.assertEqual((self.layer / 'usr/lib/x86_64-linux-gnu/libplank.so.1.0.0').read_bytes(),
+-                         (self.artifact / 'plank/libplank.so.1.0.0').read_bytes())
+-        self.assertEqual((self.layer / 'usr/share/doc/cindy-plank/source/notice').read_text(),
+-                         'synthetic corresponding source')
+         self.assertEqual((self.layer / 'usr/local/bin/cindy-seccomp').read_bytes(),
+                          (HERE / 'runtime-support/seccomp-launch.py').read_bytes())
+         self.assertEqual((self.layer / 'usr/bin/chromium').read_bytes(),
+@@ -487,7 +482,7 @@ class RuntimeLayerTest(unittest.TestCase):
+                      for folder in ('bin', 'lib/cindy') for p in (self.layer / 'usr/local' / folder).iterdir()}
+         self.assertEqual(installed, {
+             'bin/cindy-seccomp', 'bin/cindy-linux-desktop', 'bin/cindy-cloud-healthcheck.mjs',
+-            'bin/cindy-dock-terminal', 'bin/cindy-dock-chrome', 'bin/claude', 'bin/codex',
++            'bin/cindy-dock-terminal', 'bin/cindy-dock-chrome', 'bin/cindy-dock-cindy', 'bin/claude', 'bin/codex',
+             'lib/cindy/xfce-session', 'lib/cindy/keyring-check.mjs', 'lib/cindy/seccomp.json',
+             'lib/cindy/github-device-login.py'})
+         # Everything the wrapper starts from this layer is installed; node is the base's.
+@@ -502,6 +497,34 @@ class RuntimeLayerTest(unittest.TestCase):
+         for helper in helpers:
+             self.assertTrue((self.layer / helper.lstrip('/')).is_file(), helper)
+ 
++    def test_menu_lists_only_the_panel_chrome(self):
++        # Chrome's package entry opens the default profile; the menu keeps the panel's one.
++        menu = ET.parse(self.layer / 'etc/xdg/menus/applications-merged/cindy-cloud.menu').getroot()
++        network = next(m for m in menu.findall('Menu') if m.findtext('Name') == 'Network')
++        self.assertEqual([f.text for f in network.iter('Filename')], ['google-chrome.desktop'])
++        self.assertTrue((self.layer / 'usr/share/applications/com.cindy.cloud-chrome.desktop').is_file())
++        self.assertFalse((self.layer / 'usr/lib/x86_64-linux-gnu/libplank.so.1.0.0').exists())
++
++    def test_application_menu_has_icons_before_xsettings_starts(self):
++        settings = configparser.ConfigParser()
++        settings.read(self.layer / 'etc/gtk-3.0/settings.ini')
++        self.assertTrue(settings.getboolean('Settings', 'gtk-menu-images'))
++
++    def test_panel_launchers_run_programs_of_this_layer(self):
++        # The panel copies its launchers' desktop entries into the home on its first start,
++        # so the programs they name must stay at those paths in every later image.
++        panel_spec = importlib.util.spec_from_file_location('apply_panel', HERE / 'runtime-desktop-xfce/apply-panel.py')
++        panel = importlib.util.module_from_spec(panel_spec)
++        panel_spec.loader.exec_module(panel)
++        own = [name for name in panel.LAUNCHERS if name.startswith('com.cindy.')]
++        self.assertEqual(len(own), 3)
++        for name in own:
++            with self.subTest(entry=name):
++                entry = (self.layer / 'usr/share/applications' / name).read_text()
++                program = re.search(r'(?m)^Exec=(\S+)', entry).group(1)
++                self.assertTrue(program.startswith('/usr/local/bin/cindy-dock-'), program)
++                self.assertTrue((self.layer / program.lstrip('/')).is_file(), program)
++
+     def test_startup_ignores_interpreters_installed_by_the_user(self):
+         # PATH starts with directories in the home. A node or python3 that a user or a
+         # tool manager puts there must not run the PID 1 wrapper, the desktop session or
+@@ -529,7 +552,6 @@ class RuntimeLayerTest(unittest.TestCase):
+     def test_shell_scripts_parse(self):
+         desktop = HERE / 'runtime-desktop-xfce'
+         for script in [desktop / 'cindy-linux-desktop', desktop / 'xfce-session', desktop / 'cindy-user-tools.sh',
+-                       desktop / 'plank/build.sh',
+                        HERE / 'build-runtime.sh', HERE / 'prepare-linux.sh']:
+             subprocess.run(['bash', '-n', str(script)], check=True)
+ 

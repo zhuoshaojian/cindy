@@ -43,7 +43,7 @@
 
 - 只接受本 fork 该分支的 push 和 dispatch，不运行 PR；`concurrency` 保证同时只有一个运行。
 - 国内下载镜像写在 [`build-sources.json`](build-sources.json)，只能是上游配方允许替换的下载项
-  （`build-image.py` 的 `--source-arg`），配方仍校验每个校验和与签名。上游升级 Plank 版本时这里的
+  （`build-image.py` 的 `--source-arg`），配方仍校验每个校验和与签名。上游升级工具版本时这里的
   地址要随之更新，否则构建因校验和不符失败。
 
 ## Job
@@ -74,9 +74,9 @@ GitHub 部署记录。若启用 GitHub App 自定义部署保护规则，必须�
 数据和合成密钥，并模拟 root 属主的旧 HOME 目录。初始化只持有建测试目录所需的能力，然后以
 UID 10001、清空能力和 `no_new_privs`，经镜像自带的 seccomp 入口启动桌面。检查项：
 
-- Xfce/Plank 已就绪，Cindy 窗口可见；
+- Xfce 底部任务栏已就绪，Cindy 窗口可见；
 - 每个 renderer 为 UID 10001、无能力、NoNewPrivs，并启用 seccomp filter；
-- Dock 偏好设置无法打开，Chrome 是 Xfce 默认浏览器；
+- 任务栏的布局与启动器、菜单图标默认值、Chrome 菜单规则和预装 cua-driver 通过检查，个人 Chrome 是 Xfce 默认浏览器；
 - ASAR 内的应用版本等于 OCI 版本；
 - `docker stop` 后 60 秒内正常退出，退出码 0。
 

@@ -66,7 +66,7 @@ class RecipeBuildTest(unittest.TestCase):
     plan = {'version': VERSION, 'sourceCommit': 'a'*40}
 
     def test_runs_the_upstream_recipe_with_only_its_documented_options(self):
-        sources = {'PLANK_SOURCE_URL': 'https://mirror.example.invalid/plank.tar.xz',
+        sources = {'CUA_DRIVER_TARBALL_URL': 'https://mirror.example.invalid/cua.tar.gz',
                    'DEBIAN_BUILD_MIRROR': 'https://mirror.example.invalid'}
         command = build.command('/work/upstream', self.plan, 'cindy-ci:0.1.150-cloud.2-cn-amd64', 'builder-1',
                                 'registry.example.invalid/cache/runtime', Path('/work/out'), sources)
@@ -75,8 +75,8 @@ class RecipeBuildTest(unittest.TestCase):
             '--version', '0.1.150', '--cloud-revision', '2', '--revision', 'a'*40,
             '--tag', 'cindy-ci:0.1.150-cloud.2-cn-amd64', '--builder', 'builder-1',
             '--cache-repository', 'registry.example.invalid/cache/runtime', '--output', '/work/out',
-            '--source-arg=DEBIAN_BUILD_MIRROR=https://mirror.example.invalid',
-            '--source-arg=PLANK_SOURCE_URL=https://mirror.example.invalid/plank.tar.xz'])
+            '--source-arg=CUA_DRIVER_TARBALL_URL=https://mirror.example.invalid/cua.tar.gz',
+            '--source-arg=DEBIAN_BUILD_MIRROR=https://mirror.example.invalid'])
 
     def test_plan_must_name_the_committed_release(self):
         with self.assertRaisesRegex(ValueError, 'PLAN_SOURCE_MISMATCH'):
