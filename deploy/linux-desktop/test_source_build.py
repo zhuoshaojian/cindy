@@ -1,3 +1,4 @@
+import configparser
 import importlib.util
 import io
 import hashlib
@@ -503,6 +504,11 @@ class RuntimeLayerTest(unittest.TestCase):
         self.assertEqual([f.text for f in network.iter('Filename')], ['google-chrome.desktop'])
         self.assertTrue((self.layer / 'usr/share/applications/com.cindy.cloud-chrome.desktop').is_file())
         self.assertFalse((self.layer / 'usr/lib/x86_64-linux-gnu/libplank.so.1.0.0').exists())
+
+    def test_application_menu_has_icons_before_xsettings_starts(self):
+        settings = configparser.ConfigParser()
+        settings.read(self.layer / 'etc/gtk-3.0/settings.ini')
+        self.assertTrue(settings.getboolean('Settings', 'gtk-menu-images'))
 
     def test_panel_launchers_run_programs_of_this_layer(self):
         # The panel copies its launchers' desktop entries into the home on its first start,

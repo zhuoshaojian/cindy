@@ -42,6 +42,7 @@ for name in ['com.cindy.cloud-cindy.desktop', 'com.cindy.cloud-terminal.desktop'
     install(desktop / name, 'usr/share/applications/' + name)
 install(desktop / 'cindy-cloud-chrome.helper.desktop', 'usr/share/xfce4/helpers/cindy-cloud-chrome.desktop')
 install(desktop / 'cindy-cloud.menu', 'etc/xdg/menus/applications-merged/cindy-cloud.menu')
+install(desktop / 'gtk-settings.ini', 'etc/gtk-3.0/settings.ini')
 install(desktop / 'helpers.rc', 'etc/xdg/xfce4/helpers.rc')
 install(desktop / 'cindy-user-tools.sh', 'etc/profile.d/cindy-user-tools.sh')
 install(recipe / 'runtime-support/chromium-compat', 'usr/bin/chromium', 0o755)
