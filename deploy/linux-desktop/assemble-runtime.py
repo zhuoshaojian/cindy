@@ -23,8 +23,6 @@ for name, target in {
 install(recipe / 'runtime-support/keyring-check.mjs', 'usr/local/lib/cindy/keyring-check.mjs', 0o755)
 install(recipe / 'github-device-login.py', 'usr/local/lib/cindy/github-device-login.py', 0o755)
 desktop = recipe / 'runtime-desktop-xfce'
-install(artifact / 'plank/libplank.so.1.0.0', 'usr/lib/x86_64-linux-gnu/libplank.so.1.0.0')
-shutil.copytree(artifact / 'plank/source', layer / 'usr/share/doc/cindy-plank/source')
 for name in ['cindy-linux-desktop', 'cindy-dock-terminal', 'cindy-dock-chrome', 'cindy-dock-cindy']:
     install(desktop / name, 'usr/local/bin/' + name, 0o755)
 install(desktop / 'xfce-session', 'usr/local/lib/cindy/xfce-session', 0o755)
@@ -43,6 +41,7 @@ for skill in agent_skills:
 for name in ['com.cindy.cloud-cindy.desktop', 'com.cindy.cloud-terminal.desktop', 'com.cindy.cloud-chrome.desktop']:
     install(desktop / name, 'usr/share/applications/' + name)
 install(desktop / 'cindy-cloud-chrome.helper.desktop', 'usr/share/xfce4/helpers/cindy-cloud-chrome.desktop')
+install(desktop / 'cindy-cloud.menu', 'etc/xdg/menus/applications-merged/cindy-cloud.menu')
 install(desktop / 'helpers.rc', 'etc/xdg/xfce4/helpers.rc')
 install(desktop / 'cindy-user-tools.sh', 'etc/profile.d/cindy-user-tools.sh')
 install(recipe / 'runtime-support/chromium-compat', 'usr/bin/chromium', 0o755)

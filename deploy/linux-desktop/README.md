@@ -1,7 +1,7 @@
 # Linux cloud runtime image
 
 This directory builds the image in which Cindy runs as a managed cloud instance: the
-Linux application with cloud-only build overlays, an Xfce/Plank desktop, the agent CLIs
+Linux application with cloud-only build overlays, an Xfce desktop, the agent CLIs
 and the programs that start, check and stop it. An external control service (`CIS` in
 code identifiers) creates instances, supplies their identity and secrets, and runs
 backups and upgrades. That service is not part of this repository. Ordinary desktop
@@ -33,12 +33,11 @@ python3 deploy/linux-desktop/build-image.py --version X.Y.Z [--cloud-revision N]
 - `--source-arg NAME=URL`: fetch a pinned download from an https mirror.
   `DEBIAN_SNAPSHOT_URL`, `CHROME_DEB_URL`, `GH_TARBALL_URL` and the developer-tool
   URLs listed in [the base](runtime-base/README.md) apply to the base,
-  `DEBIAN_BUILD_MIRROR`, `PLANK_SOURCE_URL` and `PLANK_DEBIAN_SOURCE_URL` to the
-  application build. Checksums, signatures and versions still apply.
+  `DEBIAN_BUILD_MIRROR` to the application build. Checksums, signatures and versions still apply.
 
 The script exports the revision with `git archive`, verifies every Git LFS object,
 builds the [dependency base](runtime-base/README.md), installs pnpm dependencies and
-pinned assets, rebuilds `libplank`, primes the native-module cache, applies the
+pinned assets, primes the native-module cache, applies the
 overlays, packages with Forge, runs the packaged native modules with networking off,
 assembles and audits the application layer, and checks the image config with
 `release_guard.py`. It never pushes the image. The output directory holds the inputs,
@@ -65,7 +64,7 @@ would still occupy its layers. `io.cindy.*` labels record commit, versions and r
 | [`runtime-activity/`](runtime-activity/README.md), [`runtime-maintenance/`](runtime-maintenance/README.md), [`runtime-guidance/`](runtime-guidance/README.md) | Overlays: live task activity; maintenance gate; settings guidance for agents |
 | [`runtime-updates/`](runtime-updates/README.md), [`runtime-window-controls/`](runtime-window-controls/README.md), [`runtime-identity/`](runtime-identity/README.md) | Overlays: no desktop updater; main window stays open; no sign-out |
 | [`runtime-support/`](runtime-support/README.md) | Seccomp launcher, health check, keyring check |
-| [`runtime-desktop-xfce/`](runtime-desktop-xfce/README.md) | PID 1 wrapper, Xfce/Plank desktop, seccomp profile |
+| [`runtime-desktop-xfce/`](runtime-desktop-xfce/README.md) | PID 1 wrapper, Xfce desktop, seccomp profile |
 | [`runtime-skills/`](runtime-skills/README.md) | Cloud-only agent Skills, written into the home at session start |
 
 Overlays match exact source anchors and fail the build when the source changes. They add

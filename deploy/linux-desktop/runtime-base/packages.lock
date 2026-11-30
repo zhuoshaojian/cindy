@@ -8,7 +8,6 @@ at-spi2-core	2.46.0-5	amd64	manual
 autoconf	2.71-3	all	manual
 automake	1:1.16.5-1.3	all	manual
 autotools-dev	20220109.1	all	auto
-bamfdaemon	0.5.6+repack-1	amd64	auto
 base-files	12.4+deb12u15	amd64	auto
 base-passwd	3.6.1	amd64	auto
 bash	5.2.15-2+b13	amd64	auto
@@ -113,7 +112,6 @@ libaudit1	1:3.0.9-1	amd64	auto
 libavahi-client3	0.8-10+deb12u1	amd64	auto
 libavahi-common-data	0.8-10+deb12u1	amd64	auto
 libavahi-common3	0.8-10+deb12u1	amd64	auto
-libbamf3-2	0.5.6+repack-1	amd64	auto
 libbinutils	2.40-2	amd64	auto
 libblkid-dev	2.38.1-5+deb12u3	amd64	auto
 libblkid1	2.38.1-5+deb12u3	amd64	auto
@@ -215,7 +213,6 @@ libgdk-pixbuf-2.0-0	2.42.10+dfsg-1+deb12u4	amd64	auto
 libgdk-pixbuf-2.0-dev	2.42.10+dfsg-1+deb12u4	amd64	auto
 libgdk-pixbuf2.0-bin	2.42.10+dfsg-1+deb12u4	amd64	auto
 libgdk-pixbuf2.0-common	2.42.10+dfsg-1+deb12u4	all	auto
-libgee-0.8-2	0.20.6-1	amd64	auto
 libgif7	5.2.1-2.5+deb12u1	amd64	auto
 libgirepository-1.0-1	1.74.0-3	amd64	auto
 libgl1	1.6.0-1	amd64	auto
@@ -232,7 +229,6 @@ libglx0	1.6.0-1	amd64	auto
 libgmp-dev	2:6.2.1+dfsg1-1.1	amd64	manual
 libgmp10	2:6.2.1+dfsg1-1.1	amd64	auto
 libgmpxx4ldbl	2:6.2.1+dfsg1-1.1	amd64	auto
-libgnome-menu-3-0	3.36.0-1.1	amd64	auto
 libgnutls30	3.7.9-2+deb12u7	amd64	auto
 libgomp1	12.2.0-14+deb12u1	amd64	auto
 libgpg-error0	1.46-1	amd64	auto
@@ -249,8 +245,6 @@ libgtk-3-0	3.24.38-2~deb12u3	amd64	manual
 libgtk-3-common	3.24.38-2~deb12u3	all	auto
 libgtksourceview-4-0	4.8.4-4	amd64	auto
 libgtksourceview-4-common	4.8.4-4	all	auto
-libgtop-2.0-11	2.40.0-2	amd64	auto
-libgtop2-common	2.40.0-2	all	auto
 libgudev-1.0-0	237-2	amd64	auto
 libharfbuzz-subset0	6.0.0+dfsg-3	amd64	auto
 libharfbuzz0b	6.0.0+dfsg-3	amd64	auto
@@ -372,8 +366,6 @@ libperl5.36	5.36.0-7+deb12u3	amd64	auto
 libpixman-1-0	0.42.2-1	amd64	auto
 libpixman-1-dev	0.42.2-1	amd64	auto
 libpkgconf3	1.8.1-1	amd64	auto
-libplank-common	0.11.89-4	all	auto
-libplank1	0.11.89-4+b1	amd64	auto
 libpng-dev	1.6.39-2+deb12u5	amd64	manual
 libpng16-16	1.6.39-2+deb12u5	amd64	auto
 libpq-dev	15.19-0+deb12u1	amd64	manual
@@ -564,7 +556,6 @@ pinentry-gnome3	1.2.1-1	amd64	auto
 pkg-config	1.8.1-1	amd64	auto
 pkgconf	1.8.1-1	amd64	auto
 pkgconf-bin	1.8.1-1	amd64	auto
-plank	0.11.89-4+b1	amd64	manual
 poppler-data	0.4.12-1	all	auto
 procps	2:4.0.2-3	amd64	manual
 python3	3.11.2-1+b1	amd64	manual

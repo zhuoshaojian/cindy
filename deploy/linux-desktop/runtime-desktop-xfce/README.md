@@ -41,10 +41,11 @@ Files that `../assemble-runtime.py` installs into the application layer.
   `cindy-dock-chrome` uses a personal Chrome profile with its sandbox and the keyring.
 - `helpers.rc`, `cindy-cloud-chrome.helper.desktop`: links opened by Cindy use the same
   Chrome unless the user's own `helpers.rc` says otherwise.
+- `cindy-cloud.menu`: merged into the applications menu, so the panel's Chrome is its only
+  Chrome. The package's own entry (default profile) stays installed for file and link types.
+  Cindy's authorization browser is a separate Chrome it starts through `/usr/bin/chromium`.
 - `seccomp.json`: the syscall allowlist. `cindy-seccomp` answers `clone3` and
   `faccessat2` with ENOSYS, so libc uses the allowed older calls. Do not replace the
   profile with Unconfined.
-- [`plank/`](plank/README.md): `libplank` without the Preferences panel. Plank is still
-  installed, but the session no longer starts it.
 
 The desktop packages come from [the dependency base](../runtime-base/README.md).
