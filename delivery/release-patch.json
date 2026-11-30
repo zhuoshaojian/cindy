@@ -35,6 +35,15 @@
         "deploy/linux-desktop/runtime-window-controls/README.md",
         "deploy/linux-desktop/test_source_build.py"
       ]
+    },
+    {
+      "file": "gio-build-headers.diff",
+      "sha256": "0b514bec68c2b25309aca7b57889833cf8a7dd53798bbcb843f0bf5995e02d5f",
+      "upstreamPullRequest": null,
+      "reason": "v0.1.150 enables the GIO backend in its Linux input helper. The cloud build uses a partial sysroot, so native pkg-config detects GIO but emits nonexistent sysroot header paths. Expose the installed, version-locked base headers in the build stage.",
+      "paths": [
+        "deploy/linux-desktop/build-runtime.sh"
+      ]
     }
   ]
 }
