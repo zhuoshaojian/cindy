@@ -127,6 +127,7 @@ export PYTHONDONTWRITEBYTECODE=1
 python3 -m unittest discover -s deploy/linux-desktop -p 'test_*.py'
 python3 -m unittest discover -s deploy/linux-desktop/runtime-base -p 'test_*.py'
 python3 -m unittest discover -s deploy/linux-desktop/runtime-skills -p 'test_*.py'
+python3 -m unittest discover -s deploy/linux-desktop/runtime-desktop-xfce -p 'test_*.py'
 python3 deploy/linux-desktop/runtime-fonts/test_stage_emoji_font.py
 ```
 

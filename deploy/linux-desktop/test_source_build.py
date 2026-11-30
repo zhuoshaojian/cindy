@@ -487,7 +487,7 @@ class RuntimeLayerTest(unittest.TestCase):
                      for folder in ('bin', 'lib/cindy') for p in (self.layer / 'usr/local' / folder).iterdir()}
         self.assertEqual(installed, {
             'bin/cindy-seccomp', 'bin/cindy-linux-desktop', 'bin/cindy-cloud-healthcheck.mjs',
-            'bin/cindy-dock-terminal', 'bin/cindy-dock-chrome', 'bin/claude', 'bin/codex',
+            'bin/cindy-dock-terminal', 'bin/cindy-dock-chrome', 'bin/cindy-dock-cindy', 'bin/claude', 'bin/codex',
             'lib/cindy/xfce-session', 'lib/cindy/keyring-check.mjs', 'lib/cindy/seccomp.json',
             'lib/cindy/github-device-login.py'})
         # Everything the wrapper starts from this layer is installed; node is the base's.
@@ -501,6 +501,21 @@ class RuntimeLayerTest(unittest.TestCase):
         self.assertIn('/usr/local/share/cindy/agent-skills/apply-agent-skills.py', helpers)
         for helper in helpers:
             self.assertTrue((self.layer / helper.lstrip('/')).is_file(), helper)
+
+    def test_panel_launchers_run_programs_of_this_layer(self):
+        # The panel copies its launchers' desktop entries into the home on its first start,
+        # so the programs they name must stay at those paths in every later image.
+        panel_spec = importlib.util.spec_from_file_location('apply_panel', HERE / 'runtime-desktop-xfce/apply-panel.py')
+        panel = importlib.util.module_from_spec(panel_spec)
+        panel_spec.loader.exec_module(panel)
+        own = [name for name in panel.LAUNCHERS if name.startswith('com.cindy.')]
+        self.assertEqual(len(own), 3)
+        for name in own:
+            with self.subTest(entry=name):
+                entry = (self.layer / 'usr/share/applications' / name).read_text()
+                program = re.search(r'(?m)^Exec=(\S+)', entry).group(1)
+                self.assertTrue(program.startswith('/usr/local/bin/cindy-dock-'), program)
+                self.assertTrue((self.layer / program.lstrip('/')).is_file(), program)
 
     def test_startup_ignores_interpreters_installed_by_the_user(self):
         # PATH starts with directories in the home. A node or python3 that a user or a

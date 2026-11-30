@@ -1,4 +1,4 @@
-# Xfce / Plank desktop
+# Xfce desktop
 
 Files that `../assemble-runtime.py` installs into the application layer.
 
@@ -9,16 +9,28 @@ Files that `../assemble-runtime.py` installs into the application layer.
   It exports `GTK_A11Y=atspi` (and clears `NO_AT_BRIDGE`): the session bus starts the AT-SPI
   bus from `at-spi2-core` on demand, so GTK and Chromium interfaces are readable by assistive
   and computer-use tools.
-- `xfce-session`: starts xfsettingsd, xfwm4, xfdesktop and Plank, and signals readiness
-  once the window manager and Dock reserve their space. Plank is restarted at most three
-  times a minute; any other exit ends the session. Once ready it runs `run-user-autostart.py`
-  in the background.
+- `xfce-session`: starts xfsettingsd, xfwm4, xfdesktop and the Xfce panel in the home
+  directory, with `SHELL=/bin/bash` for programs started from the desktop, and signals
+  readiness once the window manager runs and the panel reserves its space. The panel is
+  restarted at most three times a minute; any other exit ends the session. Once ready it
+  starts in the background the file manager's daemon (`thunar --daemon`), `main-window.py
+  maximize-once` and `run-user-autostart.py`.
+- `apply-panel.py`: the cloud host's panel, at the bottom, full width and locked: the
+  applications menu; launchers for Cindy, Chrome, the file manager and the terminal; window
+  buttons; the status tray and the clock. It runs before the panel first starts and moves
+  earlier panel settings to `~/.config/cindy-desktop/panel-cloud-host-v1-before/`. The panel
+  copies its launchers' desktop entries into the home, so the `cindy-dock-*` programs they
+  run keep their paths.
+- `main-window.py`: `activate` shows Cindy's main window. The Cindy entry of the panel and
+  the menu (`com.cindy.cloud-cindy.desktop`, `cindy-dock-cindy`) runs it, because the wrapper
+  already runs Cindy. `maximize-once` maximizes the window the first time a home starts this
+  desktop; Cindy keeps its own window state afterwards.
 - `run-user-autostart.py`: starts the user's own autostart entries (`~/.config/autostart`,
   in the persistent home) with `gio launch`, honoring `Hidden`, `X-GNOME-Autostart-enabled`,
   `OnlyShowIn`/`NotShowIn` and `TryExec`. System entries in `/etc/xdg/autostart` are not run,
   and Cindy's own login item is skipped because this wrapper starts Cindy.
-- `apply-appearance.py`, `apply-dock.py`, `apply-dock-apps.py`: theme, wallpaper, Dock
-  settings and pinned Terminal and Chrome. Each runs once per home (markers in
+- `apply-appearance.py`, `apply-desktop.py`, `apply-panel.py`: theme, window manager and
+  wallpaper settings, and the panel. Each runs once per home (markers in
   `~/.config/cindy-desktop/`) and keeps unrelated settings. `~/.local/share` is not used.
   After them the session writes the [agent Skills](../runtime-skills/README.md); a
   failure of that step does not stop the session.
@@ -32,6 +44,7 @@ Files that `../assemble-runtime.py` installs into the application layer.
 - `seccomp.json`: the syscall allowlist. `cindy-seccomp` answers `clone3` and
   `faccessat2` with ENOSYS, so libc uses the allowed older calls. Do not replace the
   profile with Unconfined.
-- [`plank/`](plank/README.md): `libplank` without the Preferences panel.
+- [`plank/`](plank/README.md): `libplank` without the Preferences panel. Plank is still
+  installed, but the session no longer starts it.
 
 The desktop packages come from [the dependency base](../runtime-base/README.md).
