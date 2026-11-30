@@ -73,5 +73,25 @@ class ApplyPanelTest(unittest.TestCase):
         self.assertFalse(self.marker.exists())
 
 
+    def test_application_finder_quits_with_its_window_unless_the_user_chose(self):
+        finder = self.config / 'xfce4/xfconf/xfce-perchannel-xml/xfce4-appfinder.xml'
+        def setting():
+            root = ET.parse(finder).getroot()
+            return [(p.get('name'), p.get('value')) for p in root.findall('property')]
+        panel.quiet_appfinder(self.home)
+        self.assertEqual(setting(), [('enable-service', 'false')])
+        self.assertEqual(finder.stat().st_mode & 0o777, 0o600)
+        # A home that used the finder keeps its other settings.
+        finder.write_text('<channel name="xfce4-appfinder" version="1.0">'
+                          '<property name="last" type="empty"/></channel>')
+        panel.quiet_appfinder(self.home)
+        self.assertEqual(setting(), [('last', None), ('enable-service', 'false')])
+        # The user's own choice stays.
+        finder.write_text('<channel name="xfce4-appfinder" version="1.0">'
+                          '<property name="enable-service" type="bool" value="true"/></channel>')
+        panel.quiet_appfinder(self.home)
+        self.assertEqual(setting(), [('enable-service', 'true')])
+
+
 if __name__ == '__main__':
     unittest.main()

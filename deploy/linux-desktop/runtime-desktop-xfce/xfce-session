@@ -62,11 +62,10 @@ for ((tick=0; tick<100; tick++)); do
 done
 if [ "$ready" != 1 ]; then echo INSTANCE_DESKTOP_NOT_READY >&2;exit 1;fi
 : > "$XDG_RUNTIME_DIR/desktop-ready"
-# In the background, so the loop below keeps watching the panel; none of them may stop the
-# desktop. The file manager stays resident, as in an Xfce session. Cindy's main window is
-# maximized once per home. Then the user's own autostart entries (~/.config/autostart).
-thunar --daemon >/dev/null 2>&1 &
-helpers+=("$!")
+# In the background, so the loop below keeps watching the panel; neither may stop the desktop.
+# Cindy's main window is maximized once per home; then the user's own autostart entries
+# (~/.config/autostart) start. Thunar is not kept resident: the panel or D-Bus starts it when
+# it is used, and it quits once its windows are closed, which leaves the memory to Cindy.
 /usr/bin/python3 /usr/local/share/cindy/session/main-window.py maximize-once >/dev/null 2>&1 &
 helpers+=("$!")
 /usr/bin/python3 /usr/local/share/cindy/session/run-user-autostart.py >/dev/null 2>&1 &

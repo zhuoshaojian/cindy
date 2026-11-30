@@ -5,9 +5,13 @@ Cindy, Chrome, the file manager and the terminal; window buttons; the status tra
 clock. On its first start the panel copies the launchers' desktop entries to
 ~/.config/xfce4/panel/. Panel settings the home already had are moved to
 ~/.config/cindy-desktop/ first.
+
+On every start, unless the user has chosen otherwise, the application finder that the menu's
+Run Program entry opens exits with its window instead of staying in the background.
 """
 import pathlib
 import shutil
+import xml.etree.ElementTree as ET
 
 LAUNCHERS = ['com.cindy.cloud-cindy.desktop', 'com.cindy.cloud-chrome.desktop',
              'xfce4-file-manager.desktop', 'com.cindy.cloud-terminal.desktop']
@@ -66,6 +70,23 @@ def panel(applications):
     return PANEL.format(ids=ids, launchers=launchers)
 
 
+def quiet_appfinder(home):
+    """Set xfce4-appfinder's /enable-service to false when the user has not set it."""
+    channel = home / '.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-appfinder.xml'
+    if channel.exists():
+        root = ET.parse(channel).getroot()
+        if any(node.get('name') == 'enable-service' for node in root.findall('property')):
+            return
+    else:
+        root = ET.Element('channel', {'name': 'xfce4-appfinder', 'version': '1.0'})
+    ET.SubElement(root, 'property', {'name': 'enable-service', 'type': 'bool', 'value': 'false'})
+    channel.parent.mkdir(parents=True, exist_ok=True)
+    temporary = channel.with_suffix('.tmp')
+    ET.ElementTree(root).write(temporary, encoding='UTF-8', xml_declaration=True)
+    temporary.chmod(0o600)
+    temporary.replace(channel)
+
+
 def seed(home, applications):
     config = home / '.config'
     marker = config / 'cindy-desktop/panel-cloud-host-v1'
@@ -93,3 +114,4 @@ def seed(home, applications):
 
 if __name__ == '__main__':
     seed(pathlib.Path.home(), pathlib.Path('/usr/share/applications'))
+    quiet_appfinder(pathlib.Path.home())

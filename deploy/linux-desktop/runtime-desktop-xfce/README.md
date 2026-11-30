@@ -13,14 +13,15 @@ Files that `../assemble-runtime.py` installs into the application layer.
   directory, with `SHELL=/bin/bash` for programs started from the desktop, and signals
   readiness once the window manager runs and the panel reserves its space. The panel is
   restarted at most three times a minute; any other exit ends the session. Once ready it
-  starts in the background the file manager's daemon (`thunar --daemon`), `main-window.py
-  maximize-once` and `run-user-autostart.py`.
+  starts `main-window.py maximize-once` and `run-user-autostart.py` in the background. No
+  file manager stays resident: D-Bus starts Thunar when it is used.
 - `apply-panel.py`: the cloud host's panel, at the bottom, full width and locked: the
   applications menu; launchers for Cindy, Chrome, the file manager and the terminal; window
   buttons; the status tray and the clock. It runs before the panel first starts and moves
   earlier panel settings to `~/.config/cindy-desktop/panel-cloud-host-v1-before/`. The panel
   copies its launchers' desktop entries into the home, so the `cindy-dock-*` programs they
-  run keep their paths.
+  run keep their paths. On every start it also keeps the application finder from staying in
+  the background after use (`/enable-service` false), unless the user has set that option.
 - `main-window.py`: `activate` shows Cindy's main window. The Cindy entry of the panel and
   the menu (`com.cindy.cloud-cindy.desktop`, `cindy-dock-cindy`) runs it, because the wrapper
   already runs Cindy. `maximize-once` maximizes the window the first time a home starts this
