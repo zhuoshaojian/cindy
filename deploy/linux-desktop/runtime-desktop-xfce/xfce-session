@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce DESKTOP_SESSION=xfce
 # D-Bus starts before Xvfb. GUI-activated services (BAMF) need its final DISPLAY.
-dbus-update-activation-environment DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION
+dbus-update-activation-environment DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION GTK_A11Y
 if [ -n "${XAUTHORITY:-}" ]; then dbus-update-activation-environment XAUTHORITY; fi
 /usr/bin/python3 /usr/local/share/cindy/appearance/apply-appearance.py
 /usr/bin/python3 /usr/local/share/cindy/appearance/apply-dock.py
@@ -49,6 +49,9 @@ for ((tick=0; tick<100; tick++)); do
 done
 if [ "$ready" != 1 ]; then echo INSTANCE_DESKTOP_NOT_READY >&2;exit 1;fi
 : > "$XDG_RUNTIME_DIR/desktop-ready"
+# The user's own autostart entries (~/.config/autostart), in the background so the loop below
+# keeps watching the Dock; a failure must not stop the desktop.
+/usr/bin/python3 /usr/local/share/cindy/session/run-user-autostart.py >/dev/null 2>&1 &
 # A Dock restart must not tear down the session. Bound automatic recovery so
 # a crash loop remains observable to the existing outer runtime supervisor.
 restarts=0

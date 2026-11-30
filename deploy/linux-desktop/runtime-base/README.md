@@ -20,7 +20,7 @@ no `/opt/cindy`, no Cindy-owned programs.
 
 The `cindy` account (UID/GID 10001, no login shell), the D-Bus machine ID and all
 timestamps are fixed, so the layer depends only on these inputs. `zh_CN.UTF-8` is the
-default locale.
+default locale and Asia/Shanghai the default time zone (`/etc/localtime` and `TZ`).
 
 `NODE_IMAGE`, `DEBIAN_SNAPSHOT_URL`, `CHROME_DEB_URL`, `GH_TARBALL_URL`,
 `DOCKER_TARBALL_URL`, `COMPOSE_BINARY_URL`, `BUILDX_BINARY_URL`, `UV_TARBALL_URL`,

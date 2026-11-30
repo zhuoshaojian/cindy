@@ -33,6 +33,7 @@ for name in ['apply-appearance.py', 'apply-dock.py', 'apply-dock-apps.py']:
     install(desktop / name, 'usr/local/share/cindy/appearance/' + name)
 skills = recipe / 'runtime-skills'
 install(skills / 'apply-agent-skills.py', 'usr/local/share/cindy/agent-skills/apply-agent-skills.py')
+install(desktop / 'run-user-autostart.py', 'usr/local/share/cindy/session/run-user-autostart.py')
 agent_skills = sorted(skills.glob('*/SKILL.md'))
 # The session tolerates a failing Skill step, so a lost Skill must fail here.
 if not agent_skills: raise RuntimeError('MISSING_AGENT_SKILLS')

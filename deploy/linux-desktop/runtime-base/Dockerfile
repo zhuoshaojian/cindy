@@ -113,6 +113,9 @@ I18NPATH=/x/locales/usr/share/i18n localedef --no-archive -i zh_CN -f /x/UTF-8 \
 install -D -m 0644 /x/locales/usr/share/doc/locales/copyright /out/usr/share/doc/locales/copyright
 printf 'LANG=zh_CN.UTF-8\nLANGUAGE=zh_CN:zh\n' > /x/locale
 install -D -m 0644 /x/locale /out/etc/default/locale
+# China time, like the zh_CN locale: replaces tzdata's Etc/UTC once the packages are installed.
+ln -s /usr/share/zoneinfo/Asia/Shanghai /out/etc/localtime
+printf 'Asia/Shanghai\n' > /out/etc/timezone
 # GitHub CLI: the release binary only.
 tar --extract --gzip --file /downloads/gh_2.100.0_linux_amd64.tar.gz --directory /x \
   gh_2.100.0_linux_amd64/bin/gh
@@ -190,7 +193,8 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     NODE_VERSION=24.19.0 \
     YARN_VERSION=1.22.22 \
     LANG=zh_CN.UTF-8 \
-    LANGUAGE=zh_CN:zh
+    LANGUAGE=zh_CN:zh \
+    TZ=Asia/Shanghai
 LABEL io.cindy.base-recipe-commit=${CINDY_SOURCE_COMMIT} \
       io.cindy.region=cn \
       io.cindy.target-architecture=amd64
@@ -228,7 +232,7 @@ FROM scratch AS runtime-base-slim
 ARG CINDY_SOURCE_COMMIT
 COPY --from=normalized-slim /rootfs/ /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-    NODE_VERSION=24.19.0 YARN_VERSION=1.22.22 LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh
+    NODE_VERSION=24.19.0 YARN_VERSION=1.22.22 LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh TZ=Asia/Shanghai
 LABEL io.cindy.base-recipe-commit=${CINDY_SOURCE_COMMIT} \
       io.cindy.region=cn io.cindy.target-architecture=amd64 \
       io.cindy.base-variant=single-browser
