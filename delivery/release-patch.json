@@ -1,11 +1,11 @@
 {
-  "upstreamCommit": "49da5e4cefdedc7b486e1371c8e8bc5e5dcf2815",
+  "upstreamCommit": "31898d0a1121976268a8ae3227d886ad7aac6b06",
   "patches": [
     {
       "file": "desktop-layout.diff",
-      "sha256": "8dfff13d39553a89ba488203b86d42481099709177ed691fec8df9826f8082d3",
-      "upstreamPullRequest": null,
-      "reason": "Ship the tested Xfce panel, menu icons, personal Chrome entry and on-demand tools from feat/cloud-desktop-parity at 3aecb48443. Obsolete Plank source files stay unused in the release checkout. Assembly installs the new Cindy launcher executable.",
+      "sha256": "1e338f7ee3daec7bc2960ccd0c9cfc5edd9e6942c2dbb296a19967f9293b45b9",
+      "upstreamPullRequest": 14196,
+      "reason": "Ship the Xfce bottom panel as the default cloud desktop, as proposed in upstream #14196 at a28e05db60: panel, menu icons, personal Chrome entry, preinstalled cua-driver, custom panel positions and stopping user autostart at session end. Patches cannot delete files, so the obsolete Plank and Dock sources stay unused in the release checkout. Assembly installs the new Cindy launcher executable.",
       "paths": [
         "deploy/linux-desktop/Dockerfile",
         "deploy/linux-desktop/README.md",
@@ -30,19 +30,11 @@
         "deploy/linux-desktop/runtime-desktop-xfce/run-user-autostart.py",
         "deploy/linux-desktop/runtime-desktop-xfce/test_apply_panel.py",
         "deploy/linux-desktop/runtime-desktop-xfce/test_main_window.py",
+        "deploy/linux-desktop/runtime-desktop-xfce/test_panel_restart.sh",
         "deploy/linux-desktop/runtime-desktop-xfce/test_run_user_autostart.py",
         "deploy/linux-desktop/runtime-desktop-xfce/xfce-session",
         "deploy/linux-desktop/runtime-window-controls/README.md",
         "deploy/linux-desktop/test_source_build.py"
-      ]
-    },
-    {
-      "file": "gio-build-headers.diff",
-      "sha256": "0b514bec68c2b25309aca7b57889833cf8a7dd53798bbcb843f0bf5995e02d5f",
-      "upstreamPullRequest": null,
-      "reason": "v0.1.150 enables the GIO backend in its Linux input helper. The cloud build uses a partial sysroot, so native pkg-config detects GIO but emits nonexistent sysroot header paths. Expose the installed, version-locked base headers in the build stage.",
-      "paths": [
-        "deploy/linux-desktop/build-runtime.sh"
       ]
     }
   ]
