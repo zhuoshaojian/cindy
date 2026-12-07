@@ -36,6 +36,16 @@
         "deploy/linux-desktop/runtime-window-controls/README.md",
         "deploy/linux-desktop/test_source_build.py"
       ]
+    },
+    {
+      "file": "update-notice-anchor.diff",
+      "sha256": "e180206abdcdb12db97c24f6b0db065816bc6d026a83be3e055646f3b64968ae",
+      "upstreamPullRequest": null,
+      "reason": "Adapt the cloud update overlay to upstream #14291, which made the release-note effect in useUpdateNotice.ts return early for disableAutoFetch; the old anchor no longer matched and overlay staging failed. The cloud guard now follows that return, and the overlay test runs the effect with automatic fetching enabled and fails if the guard stops skipping it.",
+      "paths": [
+        "deploy/linux-desktop/runtime-updates/overlay.mjs",
+        "deploy/linux-desktop/runtime-updates/overlay.test.mjs"
+      ]
     }
   ]
 }

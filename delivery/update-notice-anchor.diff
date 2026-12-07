@@ -1,0 +1,34 @@
+diff --git a/deploy/linux-desktop/runtime-updates/overlay.mjs b/deploy/linux-desktop/runtime-updates/overlay.mjs
+index 5b512c08a9d2688794ec23fc44f5decca669d58f..9b6b58398c702f5a5b5e6e6fecc4b9d45a6bf8b1 100644
+--- a/deploy/linux-desktop/runtime-updates/overlay.mjs
++++ b/deploy/linux-desktop/runtime-updates/overlay.mjs
+@@ -39,7 +39,8 @@ export function transformCloudUpdateSource(code, relativePath) {
+     // Reuse the main-window argument already emitted by runtime-window-controls.
+     code = once(code, '  platform: process.platform,', `  platform: process.platform,\n  cloudUpdatesManaged: process.platform === 'linux' && process.argv.includes('--cindy-cloud-main-window'),`);
+   } else if (relativePath === notice) {
+-    code = once(code, '  useEffect(() => {\n    const appVersion = window.electronAPI.appVersion;', `  useEffect(() => {\n    if (${hint}) return;\n    const appVersion = window.electronAPI.appVersion;`);
++    // The release-note effect returns early for disableAutoFetch first (#14291); cloud builds also skip it.
++    code = once(code, '  useEffect(() => {\n    if (disableAutoFetch) return;\n    const appVersion = window.electronAPI.appVersion;', `  useEffect(() => {\n    if (disableAutoFetch) return;\n    if (${hint}) return;\n    const appVersion = window.electronAPI.appVersion;`);
+   } else if (relativePath === about) {
+     // About rows draw their own dividers.
+     code = once(code, '        <AutoUpdateToggleRow />\n', `        {!(${hint}) && <AutoUpdateToggleRow />}\n`);
+diff --git a/deploy/linux-desktop/runtime-updates/overlay.test.mjs b/deploy/linux-desktop/runtime-updates/overlay.test.mjs
+index 33099ca4d5aa48449c51f082372495c028924216..65e4debd5061e606852eaf581f731603aa0e47ba 100644
+--- a/deploy/linux-desktop/runtime-updates/overlay.test.mjs
++++ b/deploy/linux-desktop/runtime-updates/overlay.test.mjs
+@@ -83,11 +83,12 @@ test('automatic release dialog does not fetch or write read markers on cloud', {
+   const code = transformCloudUpdateSource(fs.readFileSync(path.join(source, targets[2]), 'utf8'), targets[2]);
+   const start = code.indexOf('  useEffect(() => {\n    if (');
+   assert.ok(start >= 0);
+-  // Execute the real effect prefix: an accidental removal or inversion of the
+-  // guard would attempt to read localStorage, which is intentionally absent.
++  // Execute the real effect prefix with automatic fetching enabled (#14291): an
++  // accidental removal or inversion of the guard would read the app version.
+   const body = code.slice(start + '  useEffect(() => {'.length, code.indexOf('    let cancelled = false;', start));
+   const compiled = require('esbuild').transformSync('(function() {' + body + '})()', { loader: 'ts' }).code;
+-  vm.runInNewContext(compiled, { window: { electronAPI: { cloudUpdatesManaged: true } } });
++  const electronAPI = { cloudUpdatesManaged: true, get appVersion() { throw Error('Unexpected side effect: appVersion'); } };
++  vm.runInNewContext(compiled, { disableAutoFetch: false, window: { electronAPI } });
+ });
+ 
+ function workspacePackages(root) {
