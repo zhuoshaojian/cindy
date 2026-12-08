@@ -46,6 +46,16 @@
         "deploy/linux-desktop/runtime-updates/overlay.mjs",
         "deploy/linux-desktop/runtime-updates/overlay.test.mjs"
       ]
+    },
+    {
+      "file": "ripgrep-pin.diff",
+      "sha256": "3bc988b51ca29ec3280a4f6ad68e35a959133a1786b4c4ee06dba54289ceee64",
+      "upstreamPullRequest": null,
+      "reason": "The recipe pinned ripgrep 15.1.0 by hand, but v0.1.166 pins 15.2.0 (tools/ripgrep/latest.json), so the staged binary no longer matched and packaging tried to download it (GitHub API 403, CDN 404) and failed. The pin file now carries runtimeAssets like codex and Pi, so the build assets and the staged rg follow the application's own ripgrep pin.",
+      "paths": [
+        "deploy/linux-desktop/download-build-assets.mjs",
+        "deploy/linux-desktop/prepare-other-assets.mjs"
+      ]
     }
   ]
 }
