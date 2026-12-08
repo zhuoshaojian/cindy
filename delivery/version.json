@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "upstreamVersion": "0.1.160",
-  "upstreamCommit": "31898d0a1121976268a8ae3227d886ad7aac6b06",
+  "upstreamVersion": "0.1.166",
+  "upstreamCommit": "2a2451a9c597d63e103ba15025ddc2d1e80a471f",
   "cloudRevision": 1,
   "region": "cn",
   "platform": "linux/amd64"

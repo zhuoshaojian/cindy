@@ -13,10 +13,20 @@ index 5b512c08a9d2688794ec23fc44f5decca669d58f..9b6b58398c702f5a5b5e6e6fecc4b9d4
      // About rows draw their own dividers.
      code = once(code, '        <AutoUpdateToggleRow />\n', `        {!(${hint}) && <AutoUpdateToggleRow />}\n`);
 diff --git a/deploy/linux-desktop/runtime-updates/overlay.test.mjs b/deploy/linux-desktop/runtime-updates/overlay.test.mjs
-index 33099ca4d5aa48449c51f082372495c028924216..65e4debd5061e606852eaf581f731603aa0e47ba 100644
+index 33099ca4d5aa48449c51f082372495c028924216..e7cdd51082164808ec66663fdac1c13c48ca3ea3 100644
 --- a/deploy/linux-desktop/runtime-updates/overlay.test.mjs
 +++ b/deploy/linux-desktop/runtime-updates/overlay.test.mjs
-@@ -83,11 +83,12 @@ test('automatic release dialog does not fetch or write read markers on cloud', {
+@@ -42,7 +42,8 @@ function runtime(platform = 'linux', managed = true) {
+     './cindy-make/versionRuntimeIdentity.js': { isCindyPersonalRuntime: () => false },
+     './manifestService': { isDev: () => false, fetchManifest: fail('manifest'), probeBetaManifest: fail('betaManifest') },
+     './logger': { createLogger: () => logger },
+-    './security/trustedAppRenderer': { assertTrustedAppRendererEvent: noop },
++    // The ipcMain.on gate added by upstream #15447 accepts the event, so relaunch requests reach the cloud guard.
++    './security/trustedAppRenderer': { assertTrustedAppRendererEvent: noop, guardTrustedAppRendererIpcOnEvent: () => true },
+     'node:fs': new Proxy({}, { get: (_, n) => fail('fs.' + String(n)) }),
+     'node:child_process': { spawn: fail('spawn') },
+   };
+@@ -83,11 +84,12 @@ test('automatic release dialog does not fetch or write read markers on cloud', {
    const code = transformCloudUpdateSource(fs.readFileSync(path.join(source, targets[2]), 'utf8'), targets[2]);
    const start = code.indexOf('  useEffect(() => {\n    if (');
    assert.ok(start >= 0);
